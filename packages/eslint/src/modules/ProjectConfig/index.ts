@@ -45,7 +45,8 @@ export function createRuleConfig(
       name === "feod-structure/module-names" ||
       name === "feod-structure/module-entries" ||
       name === "feod-structure/no-module-cycles" ||
-      name === "feod-structure/no-file-cycles";
+      name === "feod-structure/no-file-cycles" ||
+      name === "feod-structure/consistent-import-paths";
     const enabled =
       optional && Object.values(rootRules).some(options => (options[name] as { enabled: boolean }).enabled);
     const severity = enabled ? "error" : Array.isArray(entry) ? entry[0] : entry;
@@ -137,6 +138,15 @@ function optionsForRoot(input: NormalizedRootConfig, srcRoot: string, rootDir: s
       singleFileModules: input.singleFileModules,
       modulePages: input.modulePages,
       dependencies: input.dependencies,
+    },
+    "feod-structure/consistent-import-paths": {
+      ...common,
+      ...resolver,
+      enabled: input.imports.paths === "respectful",
+      layers: input.layers,
+      layerDirs: input.layerDirs,
+      transitModules: input.transitModules,
+      singleFileModules: input.singleFileModules,
     },
     "feod-structure/no-common-index": {
       enabled: roles.has("common"),

@@ -22,6 +22,7 @@ Both packages share these rule implementations and preset rule sets.
 ## Rules
 
 - `feod-structure/layer-imports`: enforces FEOD layer imports and module public API access.
+- `feod-structure/consistent-import-paths`: optional (`imports.paths: "respectful"`) relative paths inside entities and absolute paths between them, with safe autofix.
 - `feod-structure/no-common-index`: disallows `common/**/index.*` files and imports.
 - `feod-structure/no-common-deep`: disallows deep nesting in `common` (configurable).
 - `feod-structure/no-zigzag-imports`: disallows zig-zag relative imports between modules.

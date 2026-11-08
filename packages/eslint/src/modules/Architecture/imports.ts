@@ -8,6 +8,7 @@ export const importPolicySchema = {
   properties: {
     computed: { enum: ["ignore", "forbid"], default: "ignore" },
     unresolved: { enum: ["ignore", "forbid"], default: "ignore" },
+    paths: { enum: ["any", "respectful"], default: "any" },
   },
 };
 

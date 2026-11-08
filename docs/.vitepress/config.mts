@@ -116,6 +116,7 @@ export default defineConfig({
             collapsed: true,
             items: [
               { text: 'layer-imports', link: '/linting/rules/layer-imports' },
+              { text: 'consistent-import-paths', link: '/linting/rules/consistent-import-paths' },
               { text: 'no-common-index', link: '/linting/rules/no-common-index' },
               { text: 'no-common-deep', link: '/linting/rules/no-common-deep' },
               { text: 'no-zigzag-imports', link: '/linting/rules/no-zigzag-imports' },

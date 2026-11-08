@@ -96,6 +96,7 @@ describe("Oxlint package", () => {
 
   for (const [rule, filename, good, bad, options] of [
     ["layer-imports", "src/common/check.ts", "@common/utils/math.js", "@modules/Users", {}],
+    ["consistent-import-paths", "src/modules/Orders/check.ts", "@modules/Users", "../Users", {}],
     ["no-common-index", "src/app/check.ts", "@common/utils/math.js", "@common/utils/index.js", {}],
     ["no-zigzag-imports", "src/modules/Orders/check.ts", "../Users/index.js", "../Users/private.js", {}],
     [
@@ -235,6 +236,24 @@ describe("Oxlint package", () => {
     expect(lint("src/app/check.ts", "import '@modules/Users/index.js/private';", ruleConfig("layer-imports"))).toEqual([
       expect.objectContaining({ code: "feod-structure(layer-imports)" }),
     ]);
+  });
+
+  it("applies consistent-import-paths autofix without changing the target", () => {
+    writeFile("src/modules/Users/index.ts", "export const value = true;");
+    const target = writeFile("src/modules/Orders/check.ts", "import '../Users';\n");
+    const configFile = writeFile(
+      ".oxlintrc.json",
+      JSON.stringify({ plugins: [], categories: { correctness: "off" }, ...ruleConfig("consistent-import-paths") }),
+    );
+    const result = spawnSync(
+      process.execPath,
+      [cli, "--config", configFile, "--threads=1", "--no-ignore", "--fix", target],
+      { cwd: rootDir, encoding: "utf8", timeout: 15_000 },
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    expect(fs.readFileSync(target, "utf8")).toBe("import '@modules/Users';\n");
   });
 
   it("loads the recommended preset as JSON through package exports", () => {

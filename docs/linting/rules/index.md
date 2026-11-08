@@ -9,12 +9,13 @@ title: Каталог правил
 и `configFromProject` дополнительно включают опциональные проверки согласно
 [политикам проекта](../configuration).
 
-`error` — правило включено; `off` — выключено. Autofix отсутствует у всех правил:
-изменение архитектурных границ требует решения разработчика.
+`error` — правило включено; `off` — выключено. Autofix меняет только форму пути
+в `consistent-import-paths`; изменение архитектурных границ требует решения разработчика.
 
 | Правило | Назначение | recommended | strict |
 | --- | --- | --- | --- |
 | [layer-imports](./layer-imports) | Направления зависимостей и публичные API модулей | `error` | `error` |
+| [consistent-import-paths](./consistent-import-paths) | Relative внутри сущностей, absolute между ними | `off` | `off` |
 | [no-common-index](./no-common-index) | Запрет index-файлов и их импорта в common | `error` | `error` |
 | [no-common-deep](./no-common-deep) | Ограничение глубины каталогов common | `error` | `error` |
 | [no-zigzag-imports](./no-zigzag-imports) | Относительные импорты внутренних файлов другого модуля | `error` | `error` |
@@ -42,6 +43,7 @@ title: Каталог правил
 | `modules.requirePublicEntry: true` | `module-entries` | Слой с ролью `modules` |
 | `cycles.modules: true` | `no-module-cycles` | Слой с ролью `modules` |
 | `cycles.files: true` | `no-file-cycles` | — |
+| `imports.paths: "respectful"` | `consistent-import-paths` | — |
 | `extra.largeFiles` — задан объект | `large-files` | — |
 | `extra.confine` — непустой список | `confine` | — |
 

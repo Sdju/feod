@@ -10,6 +10,7 @@ const config = {
     "feod-structure/no-module-cycles": "off",
     "feod-structure/no-file-cycles": "off",
     "feod-structure/layer-imports": "error",
+    "feod-structure/consistent-import-paths": "off",
     "feod-structure/no-common-index": "error",
     "feod-structure/no-common-deep": ["error", { maxDepth: 1 }],
     "feod-structure/no-zigzag-imports": "error",

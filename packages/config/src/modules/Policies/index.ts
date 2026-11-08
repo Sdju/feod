@@ -9,6 +9,7 @@ export type SubmodulePolicy = {
 export type ImportPolicy = {
   computed?: "ignore" | "forbid";
   unresolved?: "ignore" | "forbid";
+  paths?: "any" | "respectful";
 };
 
 export type GlobalFilesPolicy = {

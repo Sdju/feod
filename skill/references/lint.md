@@ -161,6 +161,7 @@ invent options to express them. Verify rule capabilities before relaxing a polic
 | Rule | Diagnose / repair |
 | --- | --- |
 | `layer-imports` | Layer direction and module public API; export needed entity at the module entry and update callers, or move/inject the dependency where it belongs |
+| `consistent-import-paths` | Optional (`imports.paths: "respectful"`): relative paths inside a layer/module, absolute paths between them; safe target-preserving autofix |
 | `no-common-index` | Common barrels/files; import the actual common entity or extract a domain module |
 | `no-common-deep` | Common nesting; `maxDepth` (preset: 1), flatten or extract a module according to project policy |
 | `no-zigzag-imports` | Relative crossings into another module's internals; relative public-entry imports are allowed by the implementation |

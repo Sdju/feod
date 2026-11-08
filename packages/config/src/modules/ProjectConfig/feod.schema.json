@@ -332,6 +332,13 @@
                 "forbid"
               ],
               "default": "ignore"
+            },
+            "paths": {
+              "enum": [
+                "any",
+                "respectful"
+              ],
+              "default": "any"
             }
           }
         },

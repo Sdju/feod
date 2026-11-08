@@ -11,6 +11,7 @@ import moduleEntries from "../rules/module-entries.js";
 import noModuleCycles from "../rules/no-module-cycles.js";
 import noFileCycles from "../rules/no-file-cycles.js";
 import layerImports from "../rules/layer-imports.js";
+import consistentImportPaths from "../rules/consistent-import-paths.js";
 import noCommonIndex from "../rules/no-common-index.js";
 import noZigzagImports from "../rules/no-zigzag-imports.js";
 import noUnknownFiles from "../rules/no-unknown-files.js";
@@ -36,6 +37,7 @@ const rules: Record<string, Rule.RuleModule> = {
   "no-module-cycles": withRoots(noModuleCycles),
   "no-file-cycles": withRoots(noFileCycles),
   "layer-imports": withRoots(layerImports),
+  "consistent-import-paths": withRoots(consistentImportPaths),
   "no-common-index": withRoots(noCommonIndex),
   "no-common-deep": withRoots(noCommonDeep),
   "no-zigzag-imports": withRoots(noZigzagImports),

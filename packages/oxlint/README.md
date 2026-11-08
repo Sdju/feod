@@ -160,6 +160,10 @@ for migration and nested module behavior.
 `ignore` is the default. Both Vue script blocks are checked by Oxlint. The same
 literal and loader scope semantics apply as described in the ESLint README.
 
+`imports: { paths: "respectful" }` enables `consistent-import-paths`: relative
+paths inside a layer/module and absolute paths between them. Its autofix preserves
+the resolved target, extension style and query/hash suffixes.
+
 `submodules.visibility: "parent-only"` restricts ordinary child modules to their
 owner and immediate parent/child relationships. The default `public` preserves
 existing shallow public access. Oxlint uses the same helpers and policy as ESLint;

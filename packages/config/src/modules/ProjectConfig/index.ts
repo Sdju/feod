@@ -242,7 +242,7 @@ function normalizeRoot(input: FeodRootConfig, srcRoot: string): NormalizedRootCo
       files: input.cycles?.files ?? false,
       types: input.cycles?.types ?? "ignore",
     },
-    imports: { computed: "ignore", unresolved: "ignore", ...input.imports },
+    imports: { computed: "ignore", unresolved: "ignore", paths: "any", ...input.imports },
     submodules: {
       visibility: "public",
       parentImports: "public",

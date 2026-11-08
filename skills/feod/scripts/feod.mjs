@@ -6953,6 +6953,10 @@ var feod_schema_default = {
 					"unresolved": {
 						"enum": ["ignore", "forbid"],
 						"default": "ignore"
+					},
+					"paths": {
+						"enum": ["any", "respectful"],
+						"default": "any"
 					}
 				}
 			},
@@ -7300,6 +7304,7 @@ function normalizeRoot(input, srcRoot) {
 		imports: {
 			computed: "ignore",
 			unresolved: "ignore",
+			paths: "any",
 			...input.imports
 		},
 		submodules: {
