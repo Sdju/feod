@@ -4,6 +4,9 @@
   "private": true,
   "description": "Scripts of the delivered FEOD skill: `feod info` and friends.",
   "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
   "scripts": {
     "build": "vp pack",
     "typecheck": "tsc -p tsconfig.json",

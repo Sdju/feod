@@ -60,7 +60,7 @@ feod-profile: 1
 
 ## Config mapping
 
-Schema-supported (go to `package.json#feod` / `feod.config.json`): `srcRoot`, `aliasPrefix`,
+Schema-supported (go to `package.json#feod` / `feod.config.{json,js,mjs,cjs,ts,mts,cts}`): `srcRoot`, `aliasPrefix`,
 `layerDirs`, `modulePages`, `singleFileModules`, `transitModules`, `common.maxDepth`, …
 (full list: [lint.md](lint.md)).
 Profile-only: `allowIndex`, `allowDeepImports`, `publicEntry`, `fileBasedRouting`,

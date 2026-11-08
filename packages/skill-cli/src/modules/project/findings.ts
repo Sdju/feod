@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import { findEntry } from "./scan.js";
 import { profileLayers } from "./profile.js";
-import type { Finding, ProfileInfo, RootInfo } from "./types.js";
+import type { Finding, ProfileInfo, RootInfo, WorkspaceProject } from "./types.js";
 
 const REQUIRED_ROLES = new Set(["modules"]);
 
@@ -12,6 +12,7 @@ export function collectFindings(
   roots: RootInfo[],
   profile: ProfileInfo | null,
   configSource: string | null,
+  workspace: WorkspaceProject[] = [],
 ): Finding[] {
   const findings: Finding[] = [];
   const add = (severity: Finding["severity"], code: string, message: string) =>
@@ -32,6 +33,7 @@ export function collectFindings(
 
   for (const root of roots) {
     if (!root.exists) {
+      if (!configSource && workspace.length) continue;
       add("error", "root-missing", `root '${root.root}' does not exist`);
       continue;
     }
@@ -61,6 +63,16 @@ export function collectFindings(
           `${root.root}/${common.dir}: index file in common (profile allowIndex is not true)`,
         );
     }
+  }
+
+  if (!configSource && workspace.length) {
+    const preview = workspace.slice(0, 3).map(project => project.path);
+    const rest = workspace.length > preview.length ? `, +${workspace.length - preview.length} more` : "";
+    add(
+      "info",
+      "workspace-projects",
+      `workspace root: ${workspace.length} FEOD project${workspace.length === 1 ? "" : "s"} found (${preview.join(", ")}${rest}); run \`feod info --workspaces\` or \`feod info --root <dir>\``,
+    );
   }
 
   const listed = profileLayers(profile);

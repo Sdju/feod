@@ -18,7 +18,7 @@ and fill the profile from reality:
 | srcRoot, alias | `src/`, `tsconfig` paths, bundler alias |
 | layer names | existing dirs matching app/boot, pages/views/routes, modules, common/shared, global(s) |
 | modification | no `common/` → commonless; `modules/common/index.ts` → common-module; `apps/` → multiapp |
-| existing config | `package.json#feod` or `feod.config.json` (never create a second source) |
+| existing config | `package.json#feod` or `feod.config.{json,js,mjs,cjs,ts,mts,cts}` (never create a second source) |
 
 An existing profile: show it and ask only what the user wants to change.
 If the user already named a set ("commonless + multiapp"), take it and skip those questions.
@@ -55,8 +55,9 @@ FEOD profile
 
 1. `feod.profile.md` in the project root, from [profile.template.md](profile.template.md).
 2. Lint config (only if chosen): follow [lint.md](lint.md) for the installed version.
-   Put **schema-supported** fields into one source — `package.json#feod` or
-   `feod.config.json`. Keep `allowIndex`, `allowDeepImports`, `publicEntry`,
+   Put **schema-supported** fields into one source — `package.json#feod`,
+   `feod.config.json` or an executable `feod.config.{js,mjs,cjs,ts,mts,cts}`.
+   Keep `allowIndex`, `allowDeepImports`, `publicEntry`,
    routing and private-page policies in the profile only.
 3. Report in a few lines: what was locked, files changed, how to change the profile (run init again).
 

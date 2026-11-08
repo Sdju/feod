@@ -36,6 +36,13 @@ export type RootInfo = {
 
 export type ProfileInfo = { path: string; values: Record<string, string> };
 
+export type WorkspaceProject = {
+  /** Directory relative to the workspace root. */
+  path: string;
+  /** Config source label (`feod.config.js`, `package.json#feod`), or null when unreadable. */
+  configSource: string | null;
+};
+
 export type ProjectInfo = {
   rootDir: string;
   /** Config file (or package.json) the settings come from; null means built-in defaults. */
@@ -43,4 +50,19 @@ export type ProjectInfo = {
   profile: ProfileInfo | null;
   roots: RootInfo[];
   findings: Finding[];
+  /** FEOD projects found in a workspace when this directory is not a FEOD project itself. */
+  workspace?: { projects: WorkspaceProject[] };
+};
+
+export type WorkspaceProjectInfo = {
+  /** Directory relative to the workspace root. */
+  path: string;
+  info?: ProjectInfo;
+  /** Set when the project config could not be loaded. */
+  error?: string;
+};
+
+export type WorkspaceInfo = {
+  rootDir: string;
+  projects: WorkspaceProjectInfo[];
 };

@@ -39,7 +39,8 @@ FEOD с диска. `strict` подключается аналогично че�
 
 ## Общая конфигурация проекта
 
-Создайте `feod.config.json` или секцию `feod` в `package.json` — один из источников:
+Создайте `feod.config.json`, исполняемый `feod.config.{js,mjs,cjs,ts,mts,cts}` или секцию
+`feod` в `package.json` — ровно один из источников:
 
 ```json
 {

@@ -48,6 +48,43 @@ if (parsed) {
   check("info --json finds the module", parsed.roots[0]?.modules[0]?.name === "Cart");
 }
 
+const jsProject = join(sandbox, "js project");
+mkdirSync(join(jsProject, "source/modules/Cart"), { recursive: true });
+writeFileSync(join(jsProject, "source/modules/Cart/index.ts"), "export {}\n");
+writeFileSync(join(jsProject, "feod.config.mjs"), 'export default { srcRoot: "source" };\n');
+const js = run(["info", "--root", jsProject]);
+check(
+  "info reads feod.config.mjs",
+  js.status === 0 && js.stdout.includes("config:  feod.config.mjs"),
+  js.stderr || js.stdout,
+);
+
+const workspace = join(sandbox, "workspace");
+mkdirSync(join(workspace, "packages/app/src/modules/Cart"), { recursive: true });
+writeFileSync(join(workspace, "pnpm-workspace.yaml"), "packages:\n  - packages/**\n");
+writeFileSync(join(workspace, "packages/app/package.json"), JSON.stringify({ feod: {} }));
+writeFileSync(join(workspace, "packages/app/src/modules/Cart/index.ts"), "export {}\n");
+const workspaceRun = run(["info", "--root", workspace, "--workspaces", "--json"]);
+let workspaceJson;
+try {
+  workspaceJson = JSON.parse(workspaceRun.stdout);
+} catch (error) {
+  check("workspace info is JSON", false, String(error));
+}
+if (workspaceJson) {
+  check("workspace info lists the project", workspaceJson.projects[0]?.path === "packages/app");
+  check(
+    "workspace project reads package.json#feod",
+    workspaceJson.projects[0]?.info?.configSource === "package.json#feod",
+  );
+}
+const workspaceRoot = run(["info", "--root", workspace]);
+check(
+  "workspace root lists nested projects",
+  workspaceRoot.status === 0 && workspaceRoot.stdout.includes("workspace (1 FEOD project)"),
+  workspaceRoot.stderr || workspaceRoot.stdout,
+);
+
 check("unknown command fails", run(["nope"]).status === 64);
 
 const links = [...readFileSync(join(skill, "SKILL.md"), "utf8").matchAll(/\]\((references\/[^)#]+)\)/g)];

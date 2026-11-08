@@ -68,7 +68,7 @@ export default [
 ];
 ```
 
-Расположение слоёв и выбранные варианты структуры задаются в секции `feod` файла `package.json` или в `feod.config.json`; обе формы описаны JSON Schema. Подробности и настройка Oxlint:
+Расположение слоёв и выбранные варианты структуры задаются в секции `feod` файла `package.json`, в `feod.config.json` или в исполняемом `feod.config.{js,mjs,cjs,ts,mts,cts}`; JSON-формы описаны JSON Schema. Подробности и настройка Oxlint:
 
 - [ESLint-плагин](https://feod.dev/tools/eslint-plugin)
 - [Oxlint-плагин](https://feod.dev/tools/oxlint-plugin)

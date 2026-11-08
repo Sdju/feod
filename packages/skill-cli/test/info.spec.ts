@@ -92,6 +92,91 @@ describe("collectProjectInfo", () => {
       expect.objectContaining({ severity: "error", code: "root-missing" }),
     );
   });
+
+  it("reads a JS config", () => {
+    const dir = project({
+      "feod.config.mjs": 'export default { srcRoot: "source", layerDirs: { global: "globals" } };\n',
+      "source/globals/env.d.ts": "",
+    });
+    const info = collectProjectInfo(dir);
+    expect(info.configSource).toBe("feod.config.mjs");
+    expect(info.roots[0]!.root).toBe("source");
+    expect(info.roots[0]!.layers.find(layer => layer.role === "global")).toMatchObject({
+      dir: "globals",
+      exists: true,
+    });
+  });
+
+  it("detects workspace projects and hides the root-missing error", () => {
+    const dir = project({
+      "pnpm-workspace.yaml": "packages:\n  - packages/**\n  - examples/**\n",
+      "packages/app/package.json": JSON.stringify({ feod: {} }),
+      "packages/app/src/modules/Cart/index.ts": "",
+      "examples/vue/spa/package.json": JSON.stringify({ feod: { layerDirs: { global: "globals" } } }),
+      "examples/vue/spa/src/globals/env.d.ts": "",
+    });
+    const info = collectProjectInfo(dir);
+    expect(info.workspace?.projects).toEqual([
+      { path: "examples/vue/spa", configSource: "package.json#feod" },
+      { path: "packages/app", configSource: "package.json#feod" },
+    ]);
+    expect(info.findings.map(finding => finding.code)).not.toContain("root-missing");
+    expect(info.findings.map(finding => finding.code)).toContain("workspace-projects");
+    expect(renderText(info)).toContain("workspace (2 FEOD projects)");
+  });
+
+  it("supports braced and negated workspace patterns", () => {
+    const dir = project({
+      "pnpm-workspace.yaml": "packages:\n  - packages/{app,legacy}\n  - '!packages/legacy'\n",
+      "packages/app/package.json": JSON.stringify({ feod: {} }),
+      "packages/app/src/modules/Cart/index.ts": "",
+      "packages/legacy/package.json": JSON.stringify({ feod: {} }),
+      "packages/legacy/src/modules/Legacy/index.ts": "",
+    });
+    expect(collectProjectInfo(dir).workspace?.projects.map(project => project.path)).toEqual(["packages/app"]);
+  });
+
+  it("summarizes workspace projects", () => {
+    const dir = project({
+      "pnpm-workspace.yaml": "packages:\n  - packages/**\n  - examples/**\n",
+      "packages/app/package.json": JSON.stringify({ feod: {} }),
+      "packages/app/src/modules/Cart/index.ts": "",
+      "examples/vue/spa/package.json": JSON.stringify({ feod: {} }),
+      "examples/vue/spa/src/modules/Cart/index.ts": "",
+    });
+    let output = "";
+    const code = runInfo(["--root", dir, "--workspaces", "--json"], text => {
+      output += text;
+    });
+    expect(code).toBe(0);
+    const parsed = JSON.parse(output);
+    expect(parsed.projects.map((item: { path: string }) => item.path)).toEqual(["examples/vue/spa", "packages/app"]);
+    expect(parsed.projects[1].info.configSource).toBe("package.json#feod");
+  });
+
+  it("reports a broken workspace project without aborting the report", () => {
+    const dir = project({
+      "pnpm-workspace.yaml": "packages:\n  - packages/**\n",
+      "packages/bad/package.json": JSON.stringify({ feod: { unknown: true } }),
+    });
+    let output = "";
+    const code = runInfo(["--root", dir, "--workspaces"], text => {
+      output += text;
+    });
+    expect(code).toBe(2);
+    expect(output).toContain("CONFIG ERROR");
+    expect(output).toContain("unknown");
+  });
+
+  it("falls back to the root project when no workspace is declared", () => {
+    const dir = project({ "package.json": JSON.stringify({ feod: {} }), "src/modules/Cart/index.ts": "" });
+    let output = "";
+    const code = runInfo(["--root", dir, "--workspaces", "--json"], text => {
+      output += text;
+    });
+    expect(code).toBe(0);
+    expect(JSON.parse(output).projects[0].path).toBe(".");
+  });
 });
 
 describe("runInfo", () => {

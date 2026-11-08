@@ -70,6 +70,9 @@ title: Roadmap
 - ✅ `feod.config.json`
   - ✅ Формат и схема валидации
   - ✅ Интеграция с ESLint и Oxlint ⚠️
+- ✅ Исполняемые `feod.config.{js,mjs,cjs,ts,mts,cts}`
+  - ✅ Загрузка модулей, `default export`, конфликты источников
+  - ✅ Node.js 20.19+ для ESM, 22.18+ для TypeScript
 - 🟩 AI Правила
   - ✅ Agent Skill в репозитории
   - ⬜ Опробовать на реальных проектах

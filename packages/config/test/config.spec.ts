@@ -3,7 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { FeodConfigError, frontendLayers, loadFeodConfig, normalizeFeodConfig } from "../src/app/index.js";
+import {
+  FeodConfigError,
+  feodConfigSource,
+  frontendLayers,
+  hasFeodConfig,
+  loadFeodConfig,
+  normalizeFeodConfig,
+} from "../src/app/index.js";
 
 const dirs: string[] = [];
 const project = (files: Record<string, string>) => {
@@ -34,6 +41,89 @@ describe("loadFeodConfig", () => {
   it("rejects two configuration sources", () => {
     const dir = project({ "package.json": JSON.stringify({ feod: {} }), "feod.config.json": "{}" });
     expect(() => loadFeodConfig({ rootDir: dir })).toThrow(/keep one source/);
+  });
+
+  it("reads an ES module feod.config.mjs", () => {
+    const dir = project({
+      "feod.config.mjs": 'export default { srcRoot: "source", layerDirs: { global: "globals" } };\n',
+    });
+    const loaded = loadFeodConfig({ rootDir: dir });
+    expect(loaded.filepath).toBe(join(dir, "feod.config.mjs"));
+    expect(loaded.config.roots.source!.layerDirs.global).toBe("globals");
+  });
+
+  it("reads feod.config.js in an ES module package", () => {
+    const dir = project({
+      "package.json": JSON.stringify({ type: "module" }),
+      "feod.config.js": 'export default { srcRoot: "source" };\n',
+    });
+    const loaded = loadFeodConfig({ rootDir: dir });
+    expect(loaded.filepath).toBe(join(dir, "feod.config.js"));
+    expect(Object.keys(loaded.config.roots)).toEqual(["source"]);
+  });
+
+  it("reads a CommonJS feod.config.cjs", () => {
+    const dir = project({ "feod.config.cjs": 'module.exports = { srcRoot: "source" };\n' });
+    const loaded = loadFeodConfig({ rootDir: dir });
+    expect(loaded.filepath).toBe(join(dir, "feod.config.cjs"));
+    expect(Object.keys(loaded.config.roots)).toEqual(["source"]);
+  });
+
+  it("rejects two standalone config files", () => {
+    const dir = project({ "feod.config.json": "{}", "feod.config.mjs": "export default {};\n" });
+    expect(() => loadFeodConfig({ rootDir: dir })).toThrow(/multiple config files/);
+  });
+
+  it("rejects a standalone file and package.json#feod", () => {
+    const dir = project({
+      "package.json": JSON.stringify({ feod: {} }),
+      "feod.config.mjs": "export default {};\n",
+    });
+    expect(() => loadFeodConfig({ rootDir: dir })).toThrow(/keep one source/);
+  });
+
+  it("reports a broken JS config with its path", () => {
+    const dir = project({ "feod.config.mjs": 'throw new Error("boom");\n' });
+    expect(() => loadFeodConfig({ rootDir: dir })).toThrow(/feod\.config\.mjs: boom/);
+  });
+
+  it("requires a default export from an ES module", () => {
+    const dir = project({ "feod.config.mjs": "export const config = {};\n" });
+    expect(() => loadFeodConfig({ rootDir: dir })).toThrow(/default export/);
+  });
+
+  const supportsTypeScript = typeof (process.features as { typescript?: string }).typescript === "string";
+  it.skipIf(!supportsTypeScript)("reads feod.config.ts when Node strips types", () => {
+    const dir = project({
+      "feod.config.ts":
+        'type Source = { srcRoot: string };\nconst config: Source = { srcRoot: "source" };\nexport default config;\n',
+    });
+    const loaded = loadFeodConfig({ rootDir: dir });
+    expect(loaded.filepath).toBe(join(dir, "feod.config.ts"));
+    expect(Object.keys(loaded.config.roots)).toEqual(["source"]);
+  });
+
+  it.skipIf(!supportsTypeScript)("reads feod.config.mts from a CommonJS package", () => {
+    const dir = project({
+      "package.json": JSON.stringify({ type: "commonjs" }),
+      "feod.config.mts": 'const config: { srcRoot: string } = { srcRoot: "source" };\nexport default config;\n',
+    });
+    const loaded = loadFeodConfig({ rootDir: dir });
+    expect(loaded.filepath).toBe(join(dir, "feod.config.mts"));
+    expect(Object.keys(loaded.config.roots)).toEqual(["source"]);
+  });
+});
+
+describe("feodConfigSource", () => {
+  it("labels standalone JS and package.json sources", () => {
+    expect(feodConfigSource(project({ "feod.config.mjs": "export default {};\n" }))).toBe("feod.config.mjs");
+    expect(feodConfigSource(project({ "package.json": JSON.stringify({ feod: {} }) }))).toBe("package.json#feod");
+    expect(feodConfigSource(project({}))).toBeNull();
+  });
+
+  it("detects a config without validating it", () => {
+    expect(hasFeodConfig(project({ "feod.config.js": "export default { unknown: true };\n" }))).toBe(true);
+    expect(hasFeodConfig(project({}))).toBe(false);
   });
 });
 

@@ -136,10 +136,12 @@ export default defineConfig(configFromProject({
 }))
 ```
 
-Keep exactly one source: `package.json#feod` or `feod.config.json`. The loader
-reads only that root, defaults to cwd, validates fields and rejects conflicting
-sources. `createConfig(config, { rootDir, preset })` validates an inline object.
-Static presets preserve their behavior and never automatically load this JSON.
+Keep exactly one source: `package.json#feod`, `feod.config.json`, or an executable
+`feod.config.{js,mjs,cjs,ts,mts,cts}`. The loader reads only that root, defaults to
+cwd, validates fields and rejects conflicting sources. ESM configs need Node.js
+20.19+; TypeScript configs need native type stripping (22.18+). `createConfig(config,
+{ rootDir, preset })` validates an inline object. Static presets preserve their
+behavior and never automatically load this config.
 
 Supported project fields (JSON schema `src/modules/ProjectConfig/feod.schema.json` in `@o-feod/config`):
 `$schema`, `srcRoot`, `aliasPrefix`, `aliasRoot`, `layerDirs`, `layerAliases`,

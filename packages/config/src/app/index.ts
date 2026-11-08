@@ -1,4 +1,11 @@
-export { loadFeodConfig, normalizeFeodConfig, FeodConfigError } from "../modules/ProjectConfig/index.js";
+export {
+  FEOD_CONFIG_FILES,
+  feodConfigSource,
+  hasFeodConfig,
+  loadFeodConfig,
+  normalizeFeodConfig,
+  FeodConfigError,
+} from "../modules/ProjectConfig/index.js";
 export type {
   FeodConfig,
   FeodRootConfig,

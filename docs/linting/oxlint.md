@@ -38,7 +38,8 @@ pnpm exec oxlint src
 
 ## Общая конфигурация проекта
 
-`configFromProject` читает `feod.config.json` или секцию `feod` в `package.json`:
+`configFromProject` читает `feod.config.json`, исполняемый `feod.config.{js,mjs,cjs,ts,mts,cts}`
+или секцию `feod` в `package.json`:
 
 <AnnotatedCode :annotations="[
   { line: 4, content: 'В Oxlint построитель импортируется из /configs, а не из корня пакета.', marker: 'info' },

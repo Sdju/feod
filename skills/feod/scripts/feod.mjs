@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createRequire } from "node:module";
 import path, { join, posix, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import fs, { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -7340,20 +7341,95 @@ function readJson(filename) {
 		throw new FeodConfigError(`${filename}: invalid JSON: ${error.message}`);
 	}
 }
+/** Standalone config files, in discovery order. JSON stays first for compatibility. */
+const FEOD_CONFIG_FILES = [
+	"feod.config.json",
+	"feod.config.js",
+	"feod.config.mjs",
+	"feod.config.cjs",
+	"feod.config.ts",
+	"feod.config.mts",
+	"feod.config.cts"
+];
+const requireConfig = createRequire(import.meta.url);
+function standaloneConfigs(rootDir) {
+	return FEOD_CONFIG_FILES.map((name) => path.join(rootDir, name)).filter((filename) => fs.existsSync(filename));
+}
+function packageFeod(rootDir) {
+	const filepath = path.join(rootDir, "package.json");
+	let contents;
+	try {
+		contents = fs.readFileSync(filepath, "utf8");
+	} catch {
+		return;
+	}
+	try {
+		const value = JSON.parse(contents.replace(/^\uFEFF/, ""));
+		if (value === null || typeof value !== "object" || Array.isArray(value)) return void 0;
+		if (!Object.prototype.hasOwnProperty.call(value, "feod")) return void 0;
+		return {
+			filepath,
+			value: value.feod
+		};
+	} catch {
+		return /"feod"\s*:/.test(contents) ? {
+			filepath,
+			value: void 0
+		} : void 0;
+	}
+}
+/** Config file a directory would use, as a short label (`feod.config.js`, `package.json#feod`). */
+function feodConfigSource(rootDir) {
+	const dir = path.resolve(rootDir);
+	const standalone = standaloneConfigs(dir)[0];
+	if (standalone) return path.basename(standalone);
+	return packageFeod(dir) ? "package.json#feod" : null;
+}
+/** True when the directory holds a FEOD config source, without validating it. */
+function hasFeodConfig(rootDir) {
+	return feodConfigSource(rootDir) !== null;
+}
+function readModule(filename) {
+	let loaded;
+	try {
+		loaded = requireConfig(filename);
+	} catch (error) {
+		const code = error.code;
+		if (code === "ERR_REQUIRE_ESM") throw new FeodConfigError(`${filename}: ESM configs need Node.js 20.19 or newer; upgrade Node or use feod.config.json`);
+		if (code === "ERR_REQUIRE_ASYNC_MODULE") throw new FeodConfigError(`${filename}: top-level await is not supported in a synchronous config`);
+		if (code === "ERR_UNKNOWN_FILE_EXTENSION") throw new FeodConfigError(`${filename}: TypeScript configs need Node.js with built-in type stripping (22.18+); use feod.config.js or feod.config.json`);
+		throw new FeodConfigError(`${filename}: ${error.message}`);
+	}
+	if (loaded === null || typeof loaded !== "object") throw new FeodConfigError(`${filename}: config must export an object`);
+	if (loaded[Symbol.toStringTag] === "Module" || loaded.__esModule === true) {
+		if (!("default" in loaded)) throw new FeodConfigError(`${filename}: config must have a default export`);
+		return loaded.default;
+	}
+	return loaded;
+}
+function readConfigFile(filename) {
+	if (filename.endsWith(".json")) {
+		const parsed = readJson(filename);
+		if (!parsed) throw new FeodConfigError(`${filename}: file not found`);
+		return parsed.value;
+	}
+	return readModule(filename);
+}
 function loadFeodConfig(options = {}) {
 	const rootDir = path.resolve(options.rootDir ?? process.cwd());
-	const filename = path.join(rootDir, "feod.config.json");
 	const packageFile = path.join(rootDir, "package.json");
-	const standalone = readJson(filename);
+	const standalone = standaloneConfigs(rootDir);
+	if (standalone.length > 1) throw new FeodConfigError(`multiple config files: ${standalone.join(", ")}; keep one source`);
 	const pkg = readJson(packageFile);
 	if (pkg && (pkg.value === null || typeof pkg.value !== "object" || Array.isArray(pkg.value))) throw new FeodConfigError(`${packageFile}: /: must be an object`);
 	const hasSection = pkg !== void 0 && Object.prototype.hasOwnProperty.call(pkg.value, "feod");
-	if (standalone && hasSection) throw new FeodConfigError(`both ${filename} and ${packageFile}#/feod are configured; keep one source`);
-	const filepath = standalone ? filename : hasSection ? packageFile : void 0;
+	const filepath = standalone[0];
+	if (filepath && hasSection) throw new FeodConfigError(`both ${filepath} and ${packageFile}#/feod are configured; keep one source`);
+	const source = hasSection ? `${packageFile}#/feod` : filepath ?? rootDir;
 	return {
 		rootDir,
-		config: normalizeFeodConfig(standalone ? standalone.value : hasSection ? pkg.value.feod : {}, hasSection ? `${packageFile}#/feod` : filepath ?? rootDir),
-		...filepath ? { filepath } : {}
+		config: normalizeFeodConfig(filepath ? readConfigFile(filepath) : hasSection ? pkg.value.feod : {}, source),
+		...filepath || hasSection ? { filepath: filepath ?? packageFile } : {}
 	};
 }
 
@@ -7460,7 +7536,7 @@ function profileLayers(profile) {
 // src/modules/project/findings.ts
 const REQUIRED_ROLES = /* @__PURE__ */ new Set(["modules"]);
 /** Drift between config, disk and profile. Never lints imports: that is the plugins' job. */
-function collectFindings(rootDir, roots, profile, configSource) {
+function collectFindings(rootDir, roots, profile, configSource, workspace = []) {
 	const findings = [];
 	const add = (severity, code, message) => findings.push({
 		severity,
@@ -7471,6 +7547,7 @@ function collectFindings(rootDir, roots, profile, configSource) {
 	if (!configSource) add("info", "config-defaults", "no feod config: built-in defaults are used (srcRoot 'src', layers app/pages/modules/common/global)");
 	for (const root of roots) {
 		if (!root.exists) {
+			if (!configSource && workspace.length) continue;
 			add("error", "root-missing", `root '${root.root}' does not exist`);
 			continue;
 		}
@@ -7488,6 +7565,11 @@ function collectFindings(rootDir, roots, profile, configSource) {
 			if (!(profile?.values["common.allowIndex"] === "true")) add("warn", "common-index", `${root.root}/${common.dir}: index file in common (profile allowIndex is not true)`);
 		}
 	}
+	if (!configSource && workspace.length) {
+		const preview = workspace.slice(0, 3).map((project) => project.path);
+		const rest = workspace.length > preview.length ? `, +${workspace.length - preview.length} more` : "";
+		add("info", "workspace-projects", `workspace root: ${workspace.length} FEOD project${workspace.length === 1 ? "" : "s"} found (${preview.join(", ")}${rest}); run \`feod info --workspaces\` or \`feod info --root <dir>\``);
+	}
 	const listed = profileLayers(profile);
 	if (listed && roots[0]) {
 		const actual = roots[0].layers.map((layer) => layer.dir.split("/").pop());
@@ -7496,6 +7578,133 @@ function collectFindings(rootDir, roots, profile, configSource) {
 		if (missing.length || extra.length) add("warn", "profile-layers", `profile layers differ from config: ${[missing.length ? `not in config: ${missing.join(", ")}` : "", extra.length ? `not in profile: ${extra.join(", ")}` : ""].filter(Boolean).join("; ")}`);
 	}
 	return findings;
+}
+
+// src/modules/project/workspace.ts
+const SKIP = /* @__PURE__ */ new Set([
+	"node_modules",
+	".git",
+	".hg",
+	".svn",
+	"dist",
+	"build",
+	"out",
+	"coverage",
+	".next",
+	".nuxt",
+	".output",
+	".svelte-kit",
+	".angular",
+	".vitepress",
+	".vitest-cache"
+]);
+const MAX_DEPTH = 6;
+function readPnpmWorkspace(rootDir) {
+	const filename = join(rootDir, "pnpm-workspace.yaml");
+	if (!existsSync(filename)) return [];
+	let lines;
+	try {
+		lines = readFileSync(filename, "utf8").split(/\r?\n/);
+	} catch {
+		return [];
+	}
+	const start = lines.findIndex((line) => /^\s*packages:\s*(?:#.*)?$/.test(line));
+	if (start === -1) return [];
+	const patterns = [];
+	for (let index = start + 1; index < lines.length; index++) {
+		const line = lines[index];
+		if (!line.trim() || /^\s*#/.test(line)) continue;
+		const item = /^\s*-\s*(.+?)\s*$/.exec(line);
+		if (!item) break;
+		const value = item[1].replace(/\s+#.*$/, "").replace(/^['"]|['"]$/g, "").trim();
+		if (value) patterns.push(value);
+	}
+	return patterns;
+}
+function readJsonWorkspaces(rootDir) {
+	try {
+		const value = JSON.parse(readFileSync(join(rootDir, "package.json"), "utf8").replace(/^\uFEFF/, ""));
+		if (Array.isArray(value.workspaces)) return value.workspaces.filter((item) => typeof item === "string");
+		if (Array.isArray(value.workspaces?.packages)) return value.workspaces.packages.filter((item) => typeof item === "string");
+	} catch {}
+	return [];
+}
+function globToRegExp(pattern) {
+	const normalized = pattern.replace(/\\/g, "/").replace(/\/+$/, "");
+	let source = "";
+	for (let index = 0; index < normalized.length; index++) {
+		const char = normalized[index];
+		if (char === "*") {
+			if (normalized[index + 1] === "*") {
+				index++;
+				if (normalized[index + 1] === "/") {
+					index++;
+					source += "(?:.*/)?";
+				} else source += ".*";
+			} else source += "[^/]*";
+		} else if (char === "?") source += "[^/]";
+		else source += char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	}
+	return new RegExp(`^${source}$`);
+}
+function staticPrefix(pattern) {
+	const segments = pattern.replace(/\\/g, "/").split("/");
+	const index = segments.findIndex((segment) => /[*?]/.test(segment));
+	return index === -1 ? pattern : segments.slice(0, index).join("/");
+}
+function walk(dir, depth, visit) {
+	visit(dir);
+	if (depth <= 0) return;
+	let entries;
+	try {
+		entries = readdirSync(dir, { withFileTypes: true });
+	} catch {
+		return;
+	}
+	for (const entry of entries) {
+		if (!entry.isDirectory() || SKIP.has(entry.name)) continue;
+		walk(join(dir, entry.name), depth - 1, visit);
+	}
+}
+function expandPattern(rootDir, pattern) {
+	const normalized = pattern.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "");
+	if (!normalized) return [];
+	if (!/[*?]/.test(normalized)) {
+		const dir = join(rootDir, normalized);
+		return existsSync(dir) ? [dir] : [];
+	}
+	const prefix = staticPrefix(normalized);
+	const base = prefix ? join(rootDir, prefix) : rootDir;
+	if (!existsSync(base)) return [];
+	const matcher = globToRegExp(normalized);
+	const found = [];
+	walk(base, MAX_DEPTH, (dir) => {
+		const rel = relative(rootDir, dir).replace(/\\/g, "/");
+		if (rel && matcher.test(rel)) found.push(dir);
+	});
+	return found;
+}
+function expandBraces(pattern) {
+	const match = /\{([^{}]+)\}/.exec(pattern);
+	if (!match) return [pattern];
+	return match[1].split(",").flatMap((part) => expandBraces(pattern.replace(match[0], part.trim())));
+}
+/** FEOD projects declared by pnpm/npm workspaces; configs are never inherited from the root. */
+function discoverWorkspaceProjects(rootDir) {
+	const patterns = [.../* @__PURE__ */ new Set([...readPnpmWorkspace(rootDir), ...readJsonWorkspaces(rootDir)])].map((pattern) => pattern.trim()).filter(Boolean).flatMap(expandBraces);
+	const excludes = patterns.filter((pattern) => pattern.startsWith("!")).map((pattern) => globToRegExp(pattern.slice(1)));
+	const projects = /* @__PURE__ */ new Map();
+	for (const pattern of patterns.filter((pattern) => !pattern.startsWith("!"))) for (const dir of expandPattern(rootDir, pattern)) {
+		if (!hasFeodConfig(dir)) continue;
+		const path = relative(rootDir, dir).replace(/\\/g, "/") || ".";
+		if (excludes.some((matcher) => matcher.test(path))) continue;
+		if (projects.has(path)) continue;
+		projects.set(path, {
+			path,
+			configSource: feodConfigSource(dir)
+		});
+	}
+	return [...projects.values()].sort((left, right) => left.path.localeCompare(right.path));
 }
 
 // src/modules/project/render.ts
@@ -7513,7 +7722,7 @@ function renderText(info) {
 		const values = Object.entries(info.profile.values).map(([key, value]) => `${key}=${value}`).join(", ");
 		out.push(`profile: ${info.profile.path}${values ? ` (${values})` : ""}`);
 	} else out.push("profile: none");
-	for (const root of info.roots) {
+	if (!(!info.configSource && Boolean(info.workspace?.projects.length))) for (const root of info.roots) {
 		out.push("", `root ${root.root}  (alias ${root.aliasPrefix} -> ${root.aliasRoot})${root.exists ? "" : "  MISSING"}`);
 		for (const layer of root.layers) {
 			const role = layer.role && layer.role !== layer.name ? ` [${layer.role}]` : "";
@@ -7533,6 +7742,12 @@ function renderText(info) {
 			}
 		}
 	}
+	if (info.workspace?.projects.length) {
+		const count = info.workspace.projects.length;
+		out.push("", `workspace (${count} FEOD project${count === 1 ? "" : "s"}):`);
+		for (const project of info.workspace.projects) out.push(`  ${project.path}  ${project.configSource ?? "config missing"}`);
+		out.push("  hint: run `feod info --workspaces` or `feod info --root <dir>`");
+	}
 	const shown = info.findings;
 	if (shown.length) {
 		out.push("", "findings:");
@@ -7540,26 +7755,85 @@ function renderText(info) {
 	} else out.push("", "findings: none");
 	return `${out.join("\n")}\n`;
 }
+/** Compact `info --workspaces` report: one line per project plus config errors. */
+function renderWorkspaceText(workspace) {
+	const out = [`FEOD workspace: ${workspace.rootDir}`];
+	if (!workspace.projects.length) {
+		out.push("", "no FEOD projects found");
+		return `${out.join("\n")}\n`;
+	}
+	out.push("", `${workspace.projects.length} FEOD project${workspace.projects.length === 1 ? "" : "s"}:`);
+	for (const project of workspace.projects) {
+		if (project.error) {
+			out.push(`  ${project.path}  CONFIG ERROR`);
+			out.push(`    ${project.error}`);
+			continue;
+		}
+		const info = project.info;
+		const counts = {
+			error: 0,
+			warn: 0,
+			info: 0
+		};
+		for (const finding of info.findings) counts[finding.severity]++;
+		const summary = [
+			"error",
+			"warn",
+			"info"
+		].filter((severity) => counts[severity]).map((severity) => `${counts[severity]} ${severity}`).join(", ") || "clean";
+		out.push(`  ${project.path}  ${info.configSource ?? "defaults"}  ${summary}`);
+	}
+	return `${out.join("\n")}\n`;
+}
 
 // src/modules/project/index.ts
 /** Everything FEOD knows about a project: config, profile, disk layout and the drift between them. */
-function collectProjectInfo(rootDir) {
+function collectProjectInfo(rootDir, options = {}) {
 	const loaded = loadFeodConfig({ rootDir });
 	const configSource = loaded.filepath ? relative(loaded.rootDir, loaded.filepath).replace(/\\/g, "/") : null;
 	const configLabel = configSource === "package.json" ? "package.json#feod" : configSource;
 	const profile = readProfile(loaded.rootDir);
 	const roots = Object.entries(loaded.config.roots).map(([root, config]) => scanRoot(loaded.rootDir, root, config));
+	const workspace = options.workspace === false || configLabel !== null ? [] : discoverWorkspaceProjects(loaded.rootDir);
 	return {
 		rootDir: loaded.rootDir,
 		configSource: configLabel,
 		profile,
 		roots,
-		findings: collectFindings(loaded.rootDir, roots, profile, configLabel)
+		...workspace.length ? { workspace: { projects: workspace } } : {},
+		findings: collectFindings(loaded.rootDir, roots, profile, configLabel, workspace)
+	};
+}
+/** All FEOD projects declared by the workspace; the root itself is included when it has a config. */
+function collectWorkspaceInfo(rootDir) {
+	const dir = resolve(rootDir);
+	const projects = discoverWorkspaceProjects(dir);
+	if (hasFeodConfig(dir) && !projects.some((project) => project.path === ".")) projects.unshift({
+		path: ".",
+		configSource: feodConfigSource(dir)
+	});
+	return {
+		rootDir: dir,
+		projects: projects.map((project) => {
+			const projectDir = project.path === "." ? dir : join(dir, project.path);
+			try {
+				return {
+					path: project.path,
+					info: collectProjectInfo(projectDir, { workspace: false })
+				};
+			} catch (error) {
+				if (error instanceof FeodConfigError) return {
+					path: project.path,
+					error: error.message
+				};
+				throw error;
+			}
+		})
 	};
 }
 
 // src/commands/info/index.ts
-const INFO_USAGE = "feod info [--root <dir>] [--json]   show the project as FEOD sees it";
+const INFO_USAGE = "feod info [--root <dir>] [--workspaces] [--json]   show the project as FEOD sees it";
 /** Wires arguments to the project module; returns the process exit code. */
 function runInfo(argv, write = (text) => process.stdout.write(text)) {
 	const { values } = parseArgs({
@@ -7569,12 +7843,24 @@ function runInfo(argv, write = (text) => process.stdout.write(text)) {
 			json: {
 				type: "boolean",
 				default: false
+			},
+			workspaces: {
+				type: "boolean",
+				default: false
 			}
 		},
 		strict: true
 	});
 	try {
-		const info = collectProjectInfo(resolve(values.root ?? process.cwd()));
+		const rootDir = resolve(values.root ?? process.cwd());
+		if (values.workspaces) {
+			const workspace = collectWorkspaceInfo(rootDir);
+			write(values.json ? `${JSON.stringify(workspace, null, 2)}\n` : renderWorkspaceText(workspace));
+			if (!workspace.projects.length) return 1;
+			if (workspace.projects.some((project) => project.error)) return 2;
+			return workspace.projects.some((project) => project.info?.findings.some((finding) => finding.severity === "error")) ? 1 : 0;
+		}
+		const info = collectProjectInfo(rootDir);
 		write(values.json ? `${JSON.stringify(info, null, 2)}\n` : renderText(info));
 		return info.findings.some((finding) => finding.severity === "error") ? 1 : 0;
 	} catch (error) {
