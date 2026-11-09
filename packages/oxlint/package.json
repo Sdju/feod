@@ -33,6 +33,7 @@
     "lint": "pnpm --filter @o-feod/oxlint-structure-plugin... build && node scripts/self-lint.mjs"
   },
   "dependencies": {
+    "@o-feod/analyzer": "workspace:^",
     "@o-feod/eslint-structure-plugin": "workspace:^"
   },
   "peerDependencies": {

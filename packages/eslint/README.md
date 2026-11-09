@@ -413,14 +413,17 @@ exempt. Diagnostics are deduplicated once per owner per lint run.
 `inventory.uncovered: true` makes `no-unknown-files` report files under the root
 that sit outside known layers even when ESLint did not visit them. Default remains
 visited-only. Inventory walks once per `rootDir`/`srcRoot`/options fingerprint;
-`buildInventory` / `getInventory` are exported for tooling.
+`buildInventory` / `getInventory` come from `@o-feod/analyzer` and are re-exported
+for tooling.
 
-`cycles.modules: true` enables `no-module-cycles`. It scans module source files
-from inventory, extracts static value dependencies (type-only edges are skipped),
-resolves them offline and reports strongly connected components among module
-owners once per run. `cycles.files: true` enables `no-file-cycles` for the same
-value edges at file granularity across all FEOD layers; a cycle inside one module
-owner is invisible to `cycles.modules` but caught by `cycles.files`.
+`cycles.modules: true` enables `no-module-cycles`. The graph is built by
+`@o-feod/analyzer`: it scans module source files from inventory, extracts static
+value dependencies (type-only edges are skipped), resolves them offline and
+reports strongly connected components among module owners once per run.
+`cycles.files: true` enables `no-file-cycles` for the same value edges at file
+granularity across all FEOD layers; a cycle inside one module owner is invisible
+to `cycles.modules` but caught by `cycles.files`. `analyzeProject` adds importers
+from pages/app as a JSON report; this plugin re-exports it.
 
 `cycles.types: "include"` makes `cycles.modules` also count type-only imports
 (Projector-style), except a module importing its own ancestor; the default

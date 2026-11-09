@@ -142,6 +142,7 @@ export default defineConfig({
         collapsible: true,
         items: [
           { text: 'ESLint и Oxlint', link: '/linting/' },
+          { text: 'Analyzer', link: '/tools/analyzer' },
           { text: 'Agent Skill', link: '/tools/agent-skill' },
         ]
       },

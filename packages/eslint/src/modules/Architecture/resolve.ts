@@ -3,10 +3,18 @@ import { builtinModules } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 import type { Rule } from "eslint";
-import type { LayerAliases } from "./layers.js";
+import {
+  isMissingLocalImport,
+  resolveExistingPath,
+  resolveImportOffline,
+  type ResolveOptions,
+  type ResolveResult,
+} from "@o-feod/analyzer";
 import { rootForPath, type RuleRoots } from "./roots.js";
 
-// Native ESM sees the CommonJS exports object; bundlers may unwrap its default.
+export { isMissingLocalImport, resolveExistingPath, resolveImportOffline };
+export type { ResolveOptions, ResolveResult };
+
 const eslintResolve =
   typeof resolverModule === "function"
     ? resolverModule
@@ -14,71 +22,11 @@ const eslintResolve =
 
 const builtins = new Set([...builtinModules, ...builtinModules.map(name => `node:${name}`)]);
 
-const FILE_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".vue"];
-const INDEX_FILES = [
-  "index.ts",
-  "index.tsx",
-  "index.mts",
-  "index.cts",
-  "index.js",
-  "index.jsx",
-  "index.mjs",
-  "index.cjs",
-  "index.vue",
-];
-
-export type ResolveOptions = {
-  rootDir: string;
-  aliasPrefix: string;
-  aliasRoot: string;
-  srcRoot: string;
-  layerAliases?: LayerAliases;
-  /** When false, cross-root targets are treated as unresolved for nesting rules. */
-  crossRoot?: boolean;
-};
-
-export type ResolveResult =
-  | {
-      status: "resolved";
-      path: string;
-      canonical: string;
-      exists: boolean;
-      via: "eslint" | "alias" | "relative" | "prefix";
-      query?: string;
-      hash?: string;
-    }
-  | {
-      status: "external";
-      via: "builtin" | "package" | "node_modules";
-      path?: string;
-      query?: string;
-      hash?: string;
-    }
-  | {
-      status: "unresolved";
-      specifier: string;
-      candidate?: string;
-      query?: string;
-      hash?: string;
-    }
-  | {
-      status: "unsupported";
-      reason: "non-string" | "virtual" | "remote" | "data";
-      specifier?: string;
-    };
-
-type SpecifierParts = {
-  bare: string;
-  query?: string;
-  hash?: string;
-};
-
 function toPosix(value: string) {
   return value.replace(/\\/g, "/");
 }
 
-function splitSpecifier(specifier: string): SpecifierParts {
-  // Aliases may start with '#'; only treat '#' as a fragment after a non-empty path.
+function splitSpecifier(specifier: string) {
   let bare = specifier;
   let hash: string | undefined;
   if (!specifier.startsWith("#")) {
@@ -109,70 +57,6 @@ function canonicalPath(absolute: string) {
   }
 }
 
-function existingPath(candidate: string): string | null {
-  try {
-    const stats = fs.statSync(candidate);
-    if (stats.isFile() || stats.isDirectory()) return candidate;
-  } catch {
-    // continue
-  }
-  return null;
-}
-
-function isFile(candidate: string) {
-  try {
-    return fs.statSync(candidate).isFile();
-  } catch {
-    return false;
-  }
-}
-
-/** Resolve a filesystem candidate with common extensions and index files. */
-export function resolveExistingPath(candidate: string): string | null {
-  const direct = existingPath(candidate);
-  if (direct) {
-    if (isFile(direct)) return direct;
-    for (const index of INDEX_FILES) {
-      const indexed = existingPath(path.join(direct, index));
-      if (indexed) return indexed;
-    }
-    return direct;
-  }
-  // ESM TypeScript sources spell runtime extensions in their imports.
-  const sourceExtensions: Record<string, string[]> = {
-    ".js": [".ts", ".tsx"],
-    ".jsx": [".tsx"],
-    ".mjs": [".mts"],
-    ".cjs": [".cts"],
-  };
-  const runtimeExtension = path.extname(candidate);
-  for (const extension of sourceExtensions[runtimeExtension] ?? []) {
-    const source = existingPath(candidate.slice(0, -runtimeExtension.length) + extension);
-    if (source && isFile(source)) return source;
-  }
-  for (const extension of FILE_EXTENSIONS) {
-    const withExt = existingPath(candidate + extension);
-    if (withExt) return withExt;
-  }
-  for (const index of INDEX_FILES) {
-    const indexed = existingPath(path.join(candidate, index));
-    if (indexed) return indexed;
-  }
-  return null;
-}
-
-function resolveLayerAlias(sourceValue: string, layerAliases?: LayerAliases) {
-  if (!layerAliases) return null;
-  const aliases = Object.keys(layerAliases).sort((a, b) => b.length - a.length);
-  for (const alias of aliases) {
-    if (sourceValue === alias) return layerAliases[alias];
-    if (sourceValue.startsWith(`${alias}/`)) {
-      return path.join(layerAliases[alias], sourceValue.slice(alias.length + 1));
-    }
-  }
-  return null;
-}
-
 function classifyUnsupported(specifier: string): ResolveResult | null {
   if (specifier.startsWith("\0") || specifier.startsWith("virtual:")) {
     return { status: "unsupported", reason: "virtual", specifier };
@@ -186,105 +70,42 @@ function classifyUnsupported(specifier: string): ResolveResult | null {
   return null;
 }
 
-function asResolved(
-  absolute: string,
-  via: "eslint" | "alias" | "relative" | "prefix",
-  parts: SpecifierParts,
-  exists: boolean,
-): ResolveResult {
-  const normalized = path.normalize(absolute);
-  const canonical = exists ? canonicalPath(normalized) : normalized;
-  return {
-    status: "resolved",
-    path: normalized,
-    canonical,
-    exists,
-    via,
-    query: parts.query,
-    hash: parts.hash,
-  };
-}
-
-function asUnresolved(parts: SpecifierParts, candidate?: string): ResolveResult {
-  return {
-    status: "unresolved",
-    specifier: parts.bare,
-    candidate: candidate ? path.normalize(candidate) : undefined,
-    query: parts.query,
-    hash: parts.hash,
-  };
-}
-
 function finishTarget(
   absolute: string,
-  via: "eslint" | "alias" | "relative" | "prefix",
-  parts: SpecifierParts,
+  via: "eslint",
+  parts: { bare: string; query?: string; hash?: string },
   options: ResolveOptions,
   filename: string,
-  context: Rule.RuleContext | null,
+  context: Rule.RuleContext,
 ): ResolveResult {
   if (looksLikeNodeModules(absolute)) {
     return { status: "external", via: "node_modules", path: absolute, query: parts.query, hash: parts.hash };
   }
-  const roots = context ? (context.options[0] as { roots?: RuleRoots } | undefined)?.roots : undefined;
+  const roots = (context.options[0] as { roots?: RuleRoots } | undefined)?.roots;
   if (roots && !options.crossRoot) {
     const from = rootForPath(filename, options.rootDir, roots);
     const to = rootForPath(absolute, options.rootDir, roots);
-    // Suppress nesting/visibility checks inside another FEOD root.
-    if (from && to && from !== to) return asUnresolved(parts);
+    if (from && to && from !== to) {
+      return {
+        status: "unresolved",
+        specifier: parts.bare,
+        query: parts.query,
+        hash: parts.hash,
+      };
+    }
   }
 
   const existing = resolveExistingPath(absolute);
-  if (existing) return asResolved(existing, via, parts, true);
-  // Trust the configured ESLint resolver even when our existence probe cannot see the file
-  // (virtual/generated targets). Alias/relative fallbacks without a file stay unresolved.
-  if (via === "eslint") return asResolved(absolute, via, parts, true);
-  return asUnresolved(parts, absolute);
-}
-
-function resolveWithFallbacks(
-  parts: { bare: string; query?: string; hash?: string },
-  filename: string,
-  options: ResolveOptions,
-  context: Rule.RuleContext | null,
-): ResolveResult {
-  const aliasResolved = resolveLayerAlias(parts.bare, options.layerAliases);
-  if (aliasResolved) {
-    const absolute = path.isAbsolute(aliasResolved) ? aliasResolved : path.join(options.rootDir, aliasResolved);
-    return finishTarget(absolute, "alias", parts, options, filename, context);
-  }
-
-  if (parts.bare.startsWith(".")) {
-    return finishTarget(
-      path.resolve(path.dirname(filename), parts.bare),
-      "relative",
-      parts,
-      options,
-      filename,
-      context,
-    );
-  }
-
-  if (parts.bare.startsWith(`${options.aliasPrefix}/`)) {
-    return finishTarget(
-      path.join(options.rootDir, options.aliasRoot, parts.bare.slice(options.aliasPrefix.length + 1)),
-      "prefix",
-      parts,
-      options,
-      filename,
-      context,
-    );
-  }
-
-  if (parts.bare.startsWith(`${options.srcRoot}/`)) {
-    return finishTarget(path.join(options.rootDir, parts.bare), "prefix", parts, options, filename, context);
-  }
-
-  if (!parts.bare.startsWith("/") && !path.win32.isAbsolute(parts.bare)) {
-    return { status: "external", via: "package", query: parts.query, hash: parts.hash };
-  }
-
-  return asUnresolved(parts);
+  const normalized = path.normalize(existing ?? absolute);
+  return {
+    status: "resolved",
+    path: normalized,
+    canonical: existing ? canonicalPath(normalized) : normalized,
+    exists: Boolean(existing),
+    via,
+    query: parts.query,
+    hash: parts.hash,
+  };
 }
 
 /**
@@ -305,7 +126,9 @@ export function resolveImport(
   if (unsupported) return unsupported;
 
   const parts = splitSpecifier(sourceValue);
-  if (!parts.bare) return asUnresolved(parts);
+  if (!parts.bare) {
+    return { status: "unresolved", specifier: parts.bare, query: parts.query, hash: parts.hash };
+  }
 
   if (builtins.has(parts.bare)) {
     return { status: "external", via: "builtin", query: parts.query, hash: parts.hash };
@@ -318,22 +141,28 @@ export function resolveImport(
     // fall through to FEOD fallbacks
   }
 
-  return resolveWithFallbacks(parts, filename, options, context);
+  return suppressCrossRoot(resolveImportOffline(sourceValue, filename, options), filename, options, context, parts);
 }
 
-/** Path resolution for project scans without an ESLint rule context (graph / CLI). */
-export function resolveImportOffline(sourceValue: unknown, filename: string, options: ResolveOptions): ResolveResult {
-  if (!sourceValue || typeof sourceValue !== "string") {
-    return { status: "unsupported", reason: "non-string" };
+function suppressCrossRoot(
+  result: ResolveResult,
+  filename: string,
+  options: ResolveOptions,
+  context: Rule.RuleContext,
+  parts: { bare: string; query?: string; hash?: string },
+): ResolveResult {
+  if (options.crossRoot) return result;
+  const roots = (context.options[0] as { roots?: RuleRoots } | undefined)?.roots;
+  if (!roots) return result;
+  const target =
+    result.status === "resolved" ? result.canonical : result.status === "unresolved" ? result.candidate : undefined;
+  if (!target) return result;
+  const from = rootForPath(filename, options.rootDir, roots);
+  const to = rootForPath(target, options.rootDir, roots);
+  if (from && to && from !== to) {
+    return { status: "unresolved", specifier: parts.bare, query: parts.query, hash: parts.hash };
   }
-  const unsupported = classifyUnsupported(sourceValue);
-  if (unsupported) return unsupported;
-  const parts = splitSpecifier(sourceValue);
-  if (!parts.bare) return asUnresolved(parts);
-  if (builtins.has(parts.bare)) {
-    return { status: "external", via: "builtin", query: parts.query, hash: parts.hash };
-  }
-  return resolveWithFallbacks(parts, filename, options, null);
+  return result;
 }
 
 /**
@@ -351,9 +180,4 @@ export function resolveImportPath(
   if (result.status === "resolved") return result.canonical;
   if (result.status === "unresolved" && result.candidate) return result.candidate;
   return null;
-}
-
-/** Local-looking specifier that did not resolve to an existing file. */
-export function isMissingLocalImport(result: ResolveResult) {
-  return result.status === "unresolved" && Boolean(result.candidate);
 }

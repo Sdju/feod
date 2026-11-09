@@ -116,6 +116,7 @@ export {
   getModuleGraph,
   getFileGraph,
   clearGraphState,
+  listDependencies,
 } from "../modules/Architecture/index.js";
 export type {
   DependencyRecord,
@@ -127,3 +128,14 @@ export type {
 } from "../modules/Architecture/index.js";
 export { extractStaticDependencies } from "../modules/Architecture/index.js";
 export type { ExtractedDependency, DependencyKind } from "../modules/Architecture/index.js";
+export { analyzeProject, analyzeRoot, renderAnalyzeText } from "@o-feod/analyzer";
+export type {
+  AnalyzeOptions,
+  FileEdge,
+  Importer,
+  LayerEdge,
+  ModuleEdge,
+  ModuleReport,
+  ProjectReport,
+  RootReport,
+} from "@o-feod/analyzer";

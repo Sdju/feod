@@ -227,6 +227,7 @@ native Oxlint diagnostics from the FEOD namespace.
 Skip this section in a consumer project: the paths below exist only in the FEOD repository.
 In a consumer, report the suspected plugin defect with a minimal reproducer instead of patching `node_modules`.
 
+- Graphs, inventory and `analyzeProject` reports: `@o-feod/analyzer` (`packages/analyzer`); plugins re-export the API.
 - Shared logic: `packages/eslint/src/rules/`, `src/support/{resolve,layers,context,cache,ignore}.ts`.
 - Presets/registration: `packages/eslint/src/{index.ts,config/recommended.ts,config/strict.ts}`.
 - Project config core (schema, loader, normalization, layer sets): `packages/config/src/modules/{ProjectConfig,Policies,Layers}`; rule options mapping: `packages/eslint/src/modules/ProjectConfig/`.

@@ -558,14 +558,15 @@ transit владельца на диске должен быть публичн�
 корня вне известных слоёв сообщаются даже если ESLint их не посетил. По умолчанию
 остаётся проверка только посещённых файлов. Inventory строится один раз на
 fingerprint `rootDir`/`srcRoot`/опций; API `buildInventory` / `getInventory`
-экспортируется для tooling.
+живёт в `@o-feod/analyzer` и реэкспортируется плагинами.
 
 `cycles.modules` включает `no-module-cycles`: по файлам модулей из inventory
 строятся value-рёбра между `ownerRoot` (type-only не входят), ищутся SCC и
 сообщаются один раз за lint-run. `cycles.files` включает `no-file-cycles` для
 тех же value-рёбер на уровне файлов по всем слоям FEOD — цикл внутри одного
-модуля module-graph не видит. API `buildModuleGraph` / `buildFileGraph`
-экспортируется для tooling.
+модуля module-graph не видит. `buildModuleGraph` / `buildFileGraph` /
+`analyzeProject` — API `@o-feod/analyzer`; плагины реэкспортируют его. Полный
+отчёт с импортёрами из pages/app — [Analyzer](/tools/analyzer).
 
 Массивы заменяются целиком при наследовании. Пустой список выключает проверку
 для конкретного корня. Общий `ignore` учитывается. Для независимой severity

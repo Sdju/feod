@@ -27,6 +27,7 @@
     "eslint-import-resolver-node": "catalog:",
     "eslint-module-utils": "catalog:",
     "picomatch": "catalog:",
+    "@o-feod/analyzer": "workspace:^",
     "@o-feod/config": "workspace:^"
   },
   "description": "FEOD ESLint structure plugin",

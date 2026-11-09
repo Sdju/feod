@@ -27,10 +27,13 @@ entities routinely move between layers as the project grows.
 
 To see the project as FEOD sees it (config source, layers, modules, public entries, profile
 and drift between them), run `node "$SKILL_DIR/scripts/feod.mjs" info --json` from the project
-root instead of scanning the tree by hand. Configs may be `package.json#feod`,
+root instead of scanning the tree by hand. For import edges — who uses a module, including
+pages and app, and module/file cycles — run `node "$SKILL_DIR/scripts/feod.mjs" analyze --json`
+(optional `--module <Name>`, `--files` for the raw file graph). Both commands need Node ≥ 20.19
+and no install: the skill bundles `@o-feod/analyzer`. Configs may be `package.json#feod`,
 `feod.config.json` or an executable `feod.config.{js,mjs,cjs,ts,mts,cts}`. In a workspace root
-`info` lists nested FEOD projects; use `info --workspaces` to inspect all of them. Needs
-Node ≥ 20.19, no install.
+`info` lists nested FEOD projects; use `info --workspaces` or `analyze --workspaces` to inspect
+all of them.
 
 Never edit files of this skill to fit a project; the profile is the only project-specific file.
 

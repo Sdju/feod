@@ -4,7 +4,14 @@ export {
   FeodConfigError,
   largeFilesRows,
   renderLargeFilesMarkdown,
+  analyzeProject,
+  analyzeRoot,
+  renderAnalyzeText,
+  buildModuleGraph,
+  buildFileGraph,
+  buildInventory,
 } from "@o-feod/eslint-structure-plugin";
+export type { AnalyzeOptions, ProjectReport, RootReport } from "@o-feod/analyzer";
 export type { LargeFileRow, LargeFilesMarkdownOptions } from "@o-feod/eslint-structure-plugin";
 export type {
   FeodConfig,

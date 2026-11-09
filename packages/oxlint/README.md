@@ -11,6 +11,7 @@ It adds only Oxlint plugin registration and presets.
 
 ## Documentation
 
+- [Analyzer](https://feod.dev/tools/analyzer): module graphs and JSON reports (`analyzeProject`)
 - [Linting overview](https://feod.dev/linting/): ESLint and Oxlint, presets, how it all fits together
 - [Oxlint setup](https://feod.dev/linting/oxlint): installation and first run
 - [FEOD configuration](https://feod.dev/linting/configuration): the `feod` section and `feod.config.json`

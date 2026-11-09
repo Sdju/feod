@@ -8,4 +8,5 @@ FEOD поддерживает инструменты для проверки а�
 
 - [ESLint и Oxlint: установка, конфигурация и каталог правил](/linting/)
 - [Постепенное включение линтера в существующем проекте](/linting/migration)
+- [Analyzer: граф модулей и отчёты](/tools/analyzer)
 - [Agent Skill для AI-агентов](/tools/agent-skill)

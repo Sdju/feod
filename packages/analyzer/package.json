@@ -1,0 +1,58 @@
+{
+  "name": "@o-feod/analyzer",
+  "version": "0.1.7",
+  "description": "FEOD architecture graphs, inventory and reports, shared by the linters and the agent skill",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.mjs",
+  "types": "dist/app/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/app/index.d.ts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "vp pack && tsc --emitDeclarationOnly --declaration --outDir dist",
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@o-feod/config": "workspace:^",
+    "picomatch": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/picomatch": "catalog:",
+    "typescript": "catalog:typescript6",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "feod",
+    "architecture",
+    "modules",
+    "dependency-graph"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sdju/feod.git",
+    "directory": "packages/analyzer"
+  },
+  "homepage": "https://github.com/Sdju/feod#readme",
+  "bugs": {
+    "url": "https://github.com/Sdju/feod/issues"
+  }
+}

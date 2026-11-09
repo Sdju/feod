@@ -16,6 +16,7 @@ on:
         options:
           - both
           - config
+          - analyzer
           - eslint
           - oxlint
 
@@ -57,6 +58,12 @@ jobs:
           pnpm --filter @o-feod/config build
           pnpm --filter @o-feod/config typecheck
           pnpm --filter @o-feod/config test
+
+      - name: Build and test the analyzer
+        run: |
+          pnpm --filter @o-feod/analyzer build
+          pnpm --filter @o-feod/analyzer typecheck
+          pnpm --filter @o-feod/analyzer test
 
       - name: Build, self-lint and test Oxlint
         run: pnpm --filter @o-feod/oxlint-structure-plugin test

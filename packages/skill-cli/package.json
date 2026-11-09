@@ -2,7 +2,7 @@
   "name": "@open-feod/skill-cli",
   "version": "0.1.0",
   "private": true,
-  "description": "Scripts of the delivered FEOD skill: `feod info` and friends.",
+  "description": "Scripts of the delivered FEOD skill: `feod info`, `feod analyze`.",
   "type": "module",
   "engines": {
     "node": ">=20.19"
@@ -13,6 +13,7 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@o-feod/analyzer": "workspace:*",
     "@o-feod/config": "workspace:*"
   },
   "devDependencies": {

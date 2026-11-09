@@ -1,6 +1,6 @@
 # Publishing @o-feod packages
 
-The three packages (`@o-feod/config`, the ESLint and the Oxlint plugin) use `.github/workflows/publish-npm-packages.yml` in `Sdju/feod`.
+The packages (`@o-feod/config`, `@o-feod/analyzer`, the ESLint and the Oxlint plugin) use `.github/workflows/publish-npm-packages.yml` in `Sdju/feod`.
 The workflow runs on GitHub-hosted runners with Node 24, npm 11 and OIDC
 (`id-token: write`). It does not use an npm token secret.
 
@@ -24,6 +24,7 @@ with npm 11.15+ after an initial authenticated publication:
 
 ```sh
 npm trust github @o-feod/config --repo Sdju/feod --file publish-npm-packages.yml --allow-publish --yes
+npm trust github @o-feod/analyzer --repo Sdju/feod --file publish-npm-packages.yml --allow-publish --yes
 npm trust github @o-feod/eslint-structure-plugin --repo Sdju/feod --file publish-npm-packages.yml --allow-publish --yes
 npm trust github @o-feod/oxlint-structure-plugin --repo Sdju/feod --file publish-npm-packages.yml --allow-publish --yes
 npm trust list @o-feod/config
@@ -44,10 +45,10 @@ The workflow selects provenance automatically from the repository visibility.
 
 1. Update package versions and commit the release to `main`.
 2. Open **Actions → Publish npm packages (trusted publishing) → Run workflow**.
-3. Select `both`, `config`, `eslint` or `oxlint`. Start with `dry_run: true` to validate
+3. Select `both`, `config`, `analyzer`, `eslint` or `oxlint`. Start with `dry_run: true` to validate
    the archives, then run with `dry_run: false` to publish.
 
-`both` publishes config, then ESLint, then Oxlint. Already published versions are skipped
+`both` publishes config, then analyzer, then ESLint, then Oxlint. Already published versions are skipped
 so the workflow can resume after a partial release. An existing version cannot
 be replaced; increment its version to publish updated contents.
 

@@ -36,6 +36,7 @@ const run = args => {
 
 if (!process.argv.includes("--no-build")) {
   run(["--filter", "@o-feod/config", "run", "build"]);
+  run(["--filter", "@o-feod/analyzer", "run", "build"]);
   run(["--filter", "@open-feod/skill-cli", "run", "build"]);
 }
 

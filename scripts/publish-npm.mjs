@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const selection = process.env.RELEASE_PACKAGE ?? "both";
 const dryRunValue = process.env.RELEASE_DRY_RUN ?? "true";
-if (!["both", "config", "eslint", "oxlint"].includes(selection)) {
+if (!["both", "config", "analyzer", "eslint", "oxlint"].includes(selection)) {
   throw new Error(`Unknown package selection: ${selection}`);
 }
 if (!["true", "false"].includes(dryRunValue)) {
@@ -43,8 +43,8 @@ function isPublished(name, version) {
   throw new Error(`Cannot check ${name}@${version}: ${result.stderr || result.stdout}`);
 }
 
-// Sequential publication makes shared dependencies available first: config, then ESLint, then Oxlint.
-for (const directory of selection === "both" ? ["config", "eslint", "oxlint"] : [selection]) {
+// Sequential publication makes shared dependencies available first: config, analyzer, ESLint, Oxlint.
+for (const directory of selection === "both" ? ["config", "analyzer", "eslint", "oxlint"] : [selection]) {
   const packageDir = path.join(root, "packages", directory);
   const { name, version } = JSON.parse(readFileSync(path.join(packageDir, "package.json"), "utf8"));
   if (!dryRun && isPublished(name, version)) {

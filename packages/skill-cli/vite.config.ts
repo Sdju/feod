@@ -16,6 +16,6 @@ export default defineConfig({
     dts: false,
     sourcemap: false,
     minify: false,
-    deps: { alwaysBundle: [/^@o-feod\//, "ajv", "ajv-formats"] },
+    deps: { alwaysBundle: [/^@o-feod\//, "ajv", "ajv-formats", "picomatch"] },
   },
 });

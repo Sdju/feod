@@ -48,6 +48,25 @@ if (parsed) {
   check("info --json finds the module", parsed.roots[0]?.modules[0]?.name === "Cart");
 }
 
+mkdirSync(join(project, "src/pages"), { recursive: true });
+writeFileSync(join(project, "src/pages/cart.ts"), 'import { Cart } from "@/modules/Cart";\nexport {}\n');
+const analyze = run(["analyze", "--json"]);
+let analyzed;
+try {
+  analyzed = JSON.parse(analyze.stdout);
+} catch (error) {
+  check("analyze --json is JSON", false, String(error));
+}
+if (analyzed) {
+  check("analyze exits 0", analyze.status === 0, analyze.stderr);
+  const cart = analyzed.roots?.[0]?.modules?.find(module => module.name === "Cart");
+  check(
+    "analyze lists page importers",
+    Boolean(cart?.importedBy?.some(item => item.fromFile === "src/pages/cart.ts")),
+    analyze.stdout,
+  );
+}
+
 const jsProject = join(sandbox, "js project");
 mkdirSync(join(jsProject, "source/modules/Cart"), { recursive: true });
 writeFileSync(join(jsProject, "source/modules/Cart/index.ts"), "export {}\n");
