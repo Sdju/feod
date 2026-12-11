@@ -1,5 +1,5 @@
-import { useNavigate } from "react-router-dom";
-import MainButton from "@/common/ui/MainButton";
+import { Link } from "react-router-dom";
+import "@/common/ui/MainButton.scss";
 import placeholder from "@/common/assets/img/placeholder.png";
 import "./home.scss";
 const features = [
@@ -8,16 +8,15 @@ const features = [
   { title: "Гарантия качества", description: "Только проверенные товары от надежных поставщиков" },
 ];
 export default function HomePage() {
-  const navigate = useNavigate();
   return (
     <div className="main-page">
       <section className="hero">
         <div className="hero__content">
           <h1 className="hero__title">Добро пожаловать в FEOD Shop</h1>
           <p className="hero__description">Ваш надежный магазин с широким ассортиментом товаров</p>
-          <MainButton size="large" onClick={() => navigate("/catalog")}>
+          <Link className="main-button main-button--primary main-button--large" to="/catalog">
             Перейти в каталог
-          </MainButton>
+          </Link>
         </div>
         <img src={placeholder} alt="Hero image" className="hero__image" />
       </section>

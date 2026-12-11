@@ -6,6 +6,9 @@ import { createRequire } from 'node:module'
 import { spawnSync } from 'node:child_process'
 import { ESLint } from 'eslint'
 
+// Oxlint runs with its own config even when launched from a Vite+ shell.
+delete process.env.VP_VERSION
+
 const rootDir = fileURLToPath(new URL('..', import.meta.url))
 const require = createRequire(import.meta.url)
 const oxlintCli = path.join(path.dirname(require.resolve('oxlint/package.json')), 'bin/oxlint')

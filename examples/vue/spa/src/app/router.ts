@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-import { useUserStore } from '@/modules/User'
+import { profileRoute } from '@/modules/User'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -25,19 +25,11 @@ const router = createRouter({
       path: '/cart',
       name: 'cart',
       component: () => import('@/pages/cart.vue'),
-      props: () => ({ buyer: useUserStore().user.name }),
       meta: {
         title: 'Корзина'
       }
     },
-    {
-      path: '/profile',
-      name: 'profile',
-      component: () => import('@/pages/profile.vue'),
-      meta: {
-        title: 'Профиль'
-      }
-    },
+    profileRoute,
     {
       path: '/about',
       name: 'about',

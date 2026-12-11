@@ -1,4 +1,4 @@
-import placeholder from '@/common/assets/img/placeholder.png'
+import placeholder from '$lib/common/assets/img/placeholder.png'
 import type { Product } from './types'
 
 export const products: Product[] = [1, 2, 3].map(id => ({

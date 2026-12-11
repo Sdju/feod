@@ -1,5 +1,5 @@
 <script lang="ts">
-  import AboutPage from '@/pages/about.svelte'
+  import AboutPage from '$lib/pages/about.svelte'
 </script>
 
 <svelte:head>

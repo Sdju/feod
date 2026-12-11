@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
+
 interface Props {
+  to?: string
   variant?: 'primary' | 'secondary' | 'danger'
   size?: 'small' | 'medium' | 'large'
   disabled?: boolean
@@ -12,19 +15,22 @@ withDefaults(defineProps<Props>(), {
   size: 'medium',
   disabled: false,
   loading: false,
-  type: 'button'
+  type: 'button',
+  to: undefined
 })
 </script>
 
 <template>
-  <button
+  <component
+    :is="to && !disabled && !loading ? RouterLink : 'button'"
+    :to="disabled || loading ? undefined : to"
     :class="[
       'main-button',
       `main-button--${variant}`,
       `main-button--${size}`,
       { 'main-button--loading': loading }
     ]"
-    :type="type"
+    :type="to ? undefined : type"
     :disabled="disabled || loading"
   >
     <span
@@ -37,11 +43,12 @@ withDefaults(defineProps<Props>(), {
     >
       <slot />
     </span>
-  </button>
+  </component>
 </template>
 
 <style scoped lang="scss">
 .main-button {
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -1,4 +1,4 @@
-import { UserProfile } from "@/modules/User";
+import { UserProfile } from "../ui/UserProfile";
 export default function ProfilePage() {
   return <UserProfile />;
 }

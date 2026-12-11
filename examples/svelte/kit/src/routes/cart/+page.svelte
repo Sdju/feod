@@ -1,5 +1,5 @@
 <script lang="ts">
-  import CartPage from '@/pages/cart.svelte'
+  import CartPage from '$lib/pages/cart.svelte'
 </script>
 
 <svelte:head>

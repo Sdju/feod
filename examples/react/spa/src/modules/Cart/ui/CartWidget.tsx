@@ -1,11 +1,10 @@
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useCartStore } from "../store/cart";
 import "./CartWidget.scss";
 export function CartWidget() {
   const cart = useCartStore();
-  const navigate = useNavigate();
   return (
-    <button className="cart-widget" aria-label="Открыть корзину" onClick={() => navigate("/cart")}>
+    <Link className="cart-widget" aria-label="Открыть корзину" to="/cart">
       <span className="cart-widget__icon">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path
@@ -16,6 +15,6 @@ export function CartWidget() {
       </span>
       {cart.itemsCount > 0 && <span className="cart-widget__counter">{cart.itemsCount}</span>}
       <span className="cart-widget__total">{cart.totalAmount} ₽</span>
-    </button>
+    </Link>
   );
 }

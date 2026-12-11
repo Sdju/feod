@@ -1,7 +1,7 @@
 import process from 'node:process'
 import { defineConfig, devices } from '@playwright/test'
 
-const port = process.env.CI ? 4177 : 5177
+const port = Number(process.env.E2E_PORT ?? (process.env.CI ? 4177 : 5177))
 const host = '127.0.0.1'
 export default defineConfig({
   testDir: './e2e',
@@ -13,7 +13,8 @@ export default defineConfig({
   use: { baseURL: `http://${host}:${port}`, trace: 'on-first-retry', headless: true },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: process.env.CI ? 'npm run preview' : 'npm run dev -- --host 127.0.0.1',
+    command: process.env.CI ? 'node build/index.js' : `npm run dev -- --host ${host} --port ${port}`,
+    env: { PORT: String(port), HOST: host },
     url: `http://${host}:${port}`,
     reuseExistingServer: false,
   },

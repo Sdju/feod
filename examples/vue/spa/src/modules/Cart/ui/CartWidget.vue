@@ -1,20 +1,15 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import { useCartStore } from '../store/cart'
 
-const router = useRouter()
 const cartStore = useCartStore()
-
-function goToCart() {
-  router.push('/cart')
-}
 </script>
 
 <template>
-  <button
+  <RouterLink
     class="cart-widget"
     aria-label="Открыть корзину"
-    @click="goToCart"
+    to="/cart"
   >
     <div class="cart-widget__icon">
       <svg
@@ -37,7 +32,7 @@ function goToCart() {
       {{ cartStore.itemsCount }}
     </div>
     <span class="cart-widget__total">{{ cartStore.totalAmount }} ₽</span>
-  </button>
+  </RouterLink>
 </template>
 
 <style scoped lang="scss">

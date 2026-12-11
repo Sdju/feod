@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { CartWidget } from '@/modules/Cart'
-import { UserWidget } from '@/modules/User'
+import { CartWidget } from '#shop/modules/Cart'
+import { UserWidget } from '#shop/modules/User'
 
 const navigationItems = [
   { name: 'Главная', path: '/' },

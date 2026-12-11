@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths'
-  import { CartWidget } from '@/modules/Cart'
-  import { UserWidget } from '@/modules/User'
+  import { CartWidget } from '$lib/modules/Cart'
+  import { UserWidget } from '$lib/modules/User'
 </script>
 <header class="app-header">
   <a class="app-header__logo" href={resolve('/')}>FEOD Shop</a>

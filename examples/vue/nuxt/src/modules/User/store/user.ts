@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import placeholder from '@/common/assets/img/placeholder.png'
+import placeholder from '#shop/common/assets/img/placeholder.png'
 
 export interface User {
   id: number

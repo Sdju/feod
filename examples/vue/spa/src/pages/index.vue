@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import MainButton from '@/common/ui/MainButton.vue'
 import placeholder from '@/common/assets/img/placeholder.png'
-import { useRouter } from 'vue-router'
-
-const router = useRouter()
 
 const features = [
   {
@@ -36,7 +33,7 @@ const features = [
         </p>
         <MainButton
           size="large"
-          @click="router.push('/catalog')"
+          to="/catalog"
         >
           Перейти в каталог
         </MainButton>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import MainButton from '@/common/ui/MainButton.vue'
-import { useCartStore } from '@/modules/Cart'
+import MainButton from '#shop/common/ui/MainButton.vue'
+import { useCartStore } from '#shop/modules/Cart'
 import type { Product } from '../types'
 
 const props = defineProps<{ product: Product }>()

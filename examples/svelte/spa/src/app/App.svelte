@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import Navigo from 'navigo'
+  import { onMount, tick } from 'svelte'
   import { provideCart } from '@/modules/Cart'
   import { provideUser } from '@/modules/User'
   import About from '@/pages/about.svelte'
@@ -9,77 +10,45 @@
   import Profile from '@/pages/profile.svelte'
   import Layout from './layout/Layout.svelte'
 
-  const pageTitles: Record<string, string> = {
-    '/': 'Главная',
-    '/catalog': 'Каталог',
-    '/cart': 'Корзина',
-    '/profile': 'Профиль',
-    '/about': 'О проекте',
+  const routes = {
+    '/': { title: 'Главная', page: Home },
+    '/catalog': { title: 'Каталог', page: Catalog },
+    '/cart': { title: 'Корзина', page: Cart },
+    '/profile': { title: 'Профиль', page: Profile },
+    '/about': { title: 'О проекте', page: About },
   }
 
   provideCart()
   provideUser()
 
-  let path = $state('/')
-  let title = $derived(pageTitles[path] ?? 'Страница не найдена')
+  type Route = (typeof routes)[keyof typeof routes]
+  let current = $state.raw<Route>()
 
   onMount(() => {
-    const updateRoute = () => {
-      path = location.pathname
-      document.title = `${pageTitles[path] ?? 'Страница не найдена'} - FEOD Shop`
+    const router = new Navigo('/')
+    function show(route?: Route) {
+      current = route
+      // New links exist only after Svelte has rendered the destination.
+      void tick().then(() => router.updatePageLinks())
     }
-
-    updateRoute()
-    addEventListener('popstate', updateRoute)
-
-    const handleNavigation = (event: MouseEvent) => {
-      if (
-        event.defaultPrevented
-        || event.button !== 0
-        || event.metaKey
-        || event.ctrlKey
-        || event.shiftKey
-        || event.altKey
-        || !(event.target instanceof Element)
-      ) {
-        return
-      }
-
-      const link = event.target.closest('a[href^="/"]')
-      if (!(link instanceof HTMLAnchorElement) || link.target || link.hasAttribute('download')) {
-        return
-      }
-
-      event.preventDefault()
-      history.pushState({}, '', link.getAttribute('href'))
-      updateRoute()
+    for (const [path, route] of Object.entries(routes)) {
+      router.on(path, () => show(route))
     }
-
-    document.addEventListener('click', handleNavigation)
-    return () => {
-      removeEventListener('popstate', updateRoute)
-      document.removeEventListener('click', handleNavigation)
-    }
+    router.notFound(() => show())
+    router.resolve()
+    return () => router.destroy()
   })
 </script>
 
-<svelte:head><title>{title} - FEOD Shop</title></svelte:head>
+<svelte:head><title>{current?.title ?? 'Страница не найдена'} - FEOD Shop</title></svelte:head>
 
 <Layout>
-  {#if path === '/'}
-    <Home />
-  {:else if path === '/catalog'}
-    <Catalog />
-  {:else if path === '/cart'}
-    <Cart />
-  {:else if path === '/profile'}
-    <Profile />
-  {:else if path === '/about'}
-    <About />
+  {#if current}
+    <current.page />
   {:else}
     <section>
       <h1>Страница не найдена</h1>
-      <a href="/">На главную</a>
+      <a data-navigo href="/">На главную</a>
     </section>
   {/if}
 </Layout>

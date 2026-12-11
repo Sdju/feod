@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { UserProfile } from '@/modules/User'
+  import { UserProfile } from '$lib/modules/User'
 </script>
 
 <UserProfile />

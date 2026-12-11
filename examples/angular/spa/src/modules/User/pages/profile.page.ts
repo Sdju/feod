@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core'
-import { UserProfileComponent } from '@/modules/User'
+import { UserProfileComponent } from '../ui/user-profile.component'
 
 @Component({
   selector: 'app-profile-page',

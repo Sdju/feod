@@ -41,6 +41,7 @@
       "pages": "screens",
       "global": "globals"
     },
+    "submodules": { "visibility": "parent-only" },
     "modules": {
       "publicEntries": [
         "index.ts",

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import MainButton from '@/common/ui/MainButton.svelte'
+  import MainButton from '$lib/common/ui/MainButton.svelte'
   import type { CartItem as Item } from '../store/cart.svelte'
 
   let {

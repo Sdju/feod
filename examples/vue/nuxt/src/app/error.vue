@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { NuxtError } from '#app'
-import MainButton from '@/common/ui/MainButton.vue'
+import MainButton from '#shop/common/ui/MainButton.vue'
 
 const props = defineProps<{ error: NuxtError }>()
 const title = computed(() => props.error.statusCode === 404 ? 'Страница не найдена' : 'Что-то пошло не так')

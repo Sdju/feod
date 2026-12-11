@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UserProfile } from '@/modules/User'
+import UserProfile from '../ui/UserProfile.vue'
 </script>
 
 <template>

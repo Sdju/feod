@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { useUser } from '@/modules/User'
   import { CartView } from '@/modules/Cart'
+
+  const user = useUser()
 </script>
 
-<CartView />
+<CartView buyer={user.user.name} />

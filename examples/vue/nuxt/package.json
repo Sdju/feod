@@ -39,9 +39,11 @@
   },
   "feod": {
     "srcRoot": "src",
+    "aliasPrefix": "#shop",
     "layerDirs": {
       "global": "globals"
     },
+    "submodules": { "visibility": "parent-only" },
     "modules": {
       "publicEntries": [
         "index.ts",

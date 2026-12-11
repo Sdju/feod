@@ -1,7 +1,7 @@
 <section class="hero">
   <h1>Добро пожаловать в FEOD Shop</h1>
   <p>Ваш надёжный магазин с широким ассортиментом товаров</p>
-  <a class="main-button main-button--large" href="/catalog">Перейти в каталог</a>
+  <a data-navigo class="main-button main-button--large" href="/catalog">Перейти в каталог</a>
 </section>
 <section class="features">
   <h2>Наши преимущества</h2>

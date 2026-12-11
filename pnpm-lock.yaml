@@ -398,6 +398,9 @@ importers:
 
   examples/svelte/spa:
     dependencies:
+      navigo:
+        specifier: 8.11.1
+        version: 8.11.1
       svelte:
         specifier: ^5.46.4
         version: 5.57.1(@typescript-eslint/types@8.71.0)
@@ -6250,6 +6253,9 @@ packages:
 
   natural-compare@1.4.0:
     resolution: {integrity: sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw==}
+
+  navigo@8.11.1:
+    resolution: {integrity: sha512-e3sc1UzakF+bWquC8/dbPCgo7LgPEW1ekgwb4pmEcl8tOc/I7lML8r7HBql+b0VRk7tJWTZqtkeObwJAVR1pxg==}
 
   next@16.3.8:
     resolution: {integrity: sha512-U7QEZaTini6wKrb8A8hqLLqYQyCetegKjCpJOyxk642vWoMoU1x5PyZCJFvgYgiptA8xc5j/9xYlZFO7w9Sjmw==}
@@ -14186,6 +14192,8 @@ snapshots:
   nanotar@0.3.0: {}
 
   natural-compare@1.4.0: {}
+
+  navigo@8.11.1: {}
 
   next@16.3.8(@babel/core@7.29.0)(@playwright/test@1.63.0)(@types/node@26.6.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sass@1.105.1):
     dependencies:

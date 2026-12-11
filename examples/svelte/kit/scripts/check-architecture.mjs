@@ -6,6 +6,9 @@ import { createRequire } from 'node:module'
 import { spawnSync } from 'node:child_process'
 import { ESLint } from 'eslint'
 
+// Oxlint runs with its own config even when launched from a Vite+ shell.
+delete process.env.VP_VERSION
+
 const rootDir = fileURLToPath(new URL('..', import.meta.url))
 const require = createRequire(import.meta.url)
 const oxlintCli = path.join(path.dirname(require.resolve('oxlint/package.json')), 'bin/oxlint')
@@ -17,10 +20,10 @@ const probeDirs = {
 
 try {
   for (const [where, source, shouldFail] of [
-    ['module', '@/modules/Cart', false],
-    ['module', '@/modules/Cart/store/cart.svelte', true],
-    ['page', '@/modules/Product/index.server', false],
-    ['page', '@/modules/Product/data', true],
+    ['module', '$lib/modules/Cart', false],
+    ['module', '$lib/modules/Cart/store/cart.svelte', true],
+    ['page', '$lib/modules/Product/index.server', false],
+    ['page', '$lib/modules/Product/data', true],
   ]) {
     const filename = path.join(probeDirs[where], 'BoundaryProbe.svelte')
     fs.writeFileSync(filename, `<script lang="ts">\nimport '${source}'\n</script>\n<div />\n`)

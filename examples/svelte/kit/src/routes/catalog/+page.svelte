@@ -1,5 +1,5 @@
 <script lang="ts">
-  import CatalogPage from '@/pages/catalog.svelte'
+  import CatalogPage from '$lib/pages/catalog.svelte'
   import type { PageProps } from './$types'
 
   let { data }: PageProps = $props()

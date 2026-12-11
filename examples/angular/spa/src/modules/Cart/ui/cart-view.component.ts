@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core'
 import { RouterLink } from '@angular/router'
 import { MainButtonComponent } from '@/common/ui/main-button.component'
+import { BUYER_NAME } from '../buyer.token'
 import { CartService } from '../store/cart.service'
 import { CartItemComponent } from './cart-item.component'
 
@@ -22,7 +23,15 @@ export class CartViewComponent {
     this.cart.removeItem(itemId)
   }
 
-  clearCart(): void {
+  private readonly buyer = inject(BUYER_NAME)
+  readonly receipt = signal<{ buyer: string; count: number; total: number } | null>(null)
+
+  checkout(): void {
+    this.receipt.set({
+      buyer: this.buyer().trim() || 'Гость',
+      count: this.cart.itemsCount(),
+      total: this.cart.totalAmount(),
+    })
     this.cart.clearCart()
   }
 }

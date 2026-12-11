@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import MainButton from '@/common/ui/MainButton.vue'
-import placeholder from '@/common/assets/img/placeholder.png'
+import MainButton from '#shop/common/ui/MainButton.vue'
+import placeholder from '#shop/common/assets/img/placeholder.png'
 
 const features = [
   {

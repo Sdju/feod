@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { ProductList } from '@/modules/Product'
+import { ProductList } from '#shop/modules/Product'
 
-const { data: products } = await useFetch('/api/products', { default: () => [] })
+const { data: products, error } = await useFetch('/api/products', { default: () => [] })
+
+if (error.value) {
+  throw createError({ statusCode: error.value.statusCode ?? 500, fatal: true })
+}
 
 useHead({ title: 'Каталог' })
 </script>

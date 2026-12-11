@@ -36,7 +36,7 @@
   },
   "feod": {
     "srcRoot": "src",
-    "aliasPrefix": "@",
+    "aliasPrefix": "$lib",
     "aliasRoot": "src/lib",
     "layerDirs": {
       "app": "routes",

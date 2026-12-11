@@ -1,19 +1,14 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import { useUserStore } from '../store/user'
 
-const router = useRouter()
 const userStore = useUserStore()
-
-function goToProfile() {
-  router.push('/profile')
-}
 </script>
 
 <template>
-  <button
+  <RouterLink
     class="user-widget"
-    @click="goToProfile"
+    to="/profile"
   >
     <div class="user-widget__avatar">
       <img
@@ -22,7 +17,7 @@ function goToProfile() {
       >
     </div>
     <span class="user-widget__name">{{ userStore.user.name }}</span>
-  </button>
+  </RouterLink>
 </template>
 
 <style scoped lang="scss">

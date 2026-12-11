@@ -8,7 +8,7 @@ test("catalog and cart work together through module public APIs", async ({ page 
   await expect(
     page.getByRole("heading", { level: 1, name: "Добро пожаловать в FEOD Shop" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Каталог", exact: true }).click();
+  await page.getByRole("link", { name: "Перейти в каталог", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Каталог продуктов" })).toBeVisible();
 
   const product = page
@@ -18,7 +18,7 @@ test("catalog and cart work together through module public APIs", async ({ page 
   await expect(product.getByRole("button", { name: "В корзине", exact: true })).toBeDisabled();
   await expect(page.locator(".cart-widget__total")).toHaveText("1000 ₽");
   await expect(page.locator(".cart-widget__counter")).toHaveText("1");
-  await page.getByRole("button", { name: "Открыть корзину" }).click();
+  await page.getByRole("link", { name: "Открыть корзину" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Корзина", exact: true })).toBeVisible();
 
   const item = page
@@ -96,7 +96,7 @@ test("mobile navigation and cart stay within a 390px viewport", async ({ page })
   await expect(product).toBeVisible();
   await expectNoHorizontalOverflow();
   await product.getByRole("button", { name: "В корзину", exact: true }).click();
-  await page.getByRole("button", { name: "Открыть корзину" }).click();
+  await page.getByRole("link", { name: "Открыть корзину" }).click();
   const item = page
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name: "Продукт 1", exact: true }) });
@@ -130,7 +130,7 @@ test("direct routes and browser history preserve module state", async ({ page })
     .getByRole("article")
     .filter({ has: page.getByRole("heading", { name: "Продукт 2", exact: true }) });
   await product.getByRole("button", { name: "В корзину", exact: true }).click();
-  await page.getByRole("button", { name: "Открыть корзину" }).click();
+  await page.getByRole("link", { name: "Открыть корзину" }).click();
   await expect(page.getByRole("heading", { name: "Корзина", exact: true })).toBeVisible();
   await page.goBack();
   await expect(product.getByRole("button", { name: "В корзине", exact: true })).toBeDisabled();
@@ -157,7 +157,7 @@ test("checkout uses the saved profile and captures totals before clearing the ca
   await page.getByRole("link", { name: "Каталог", exact: true }).click();
   const product = page.getByRole("article").filter({ hasText: "Продукт 1" });
   await product.getByRole("button", { name: "В корзину", exact: true }).click();
-  await page.getByRole("button", { name: "Открыть корзину" }).click();
+  await page.getByRole("link", { name: "Открыть корзину" }).click();
   await page.getByRole("button", { name: "+", exact: true }).click();
   await page.getByRole("button", { name: "Оформить заказ" }).click();
   const receipt = page.getByRole("status").filter({ hasText: "Заказ оформлен" });

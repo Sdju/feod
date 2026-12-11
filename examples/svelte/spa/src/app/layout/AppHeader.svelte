@@ -3,11 +3,11 @@
   import { UserWidget } from '@/modules/User'
 </script>
 <header class="app-header">
-  <a class="app-header__logo" href="/">FEOD Shop</a>
+  <a data-navigo class="app-header__logo" href="/">FEOD Shop</a>
   <nav aria-label="Основная навигация">
-    <a href="/">Главная</a>
-    <a href="/catalog">Каталог</a>
-    <a href="/about">О проекте</a>
+    <a data-navigo href="/">Главная</a>
+    <a data-navigo href="/catalog">Каталог</a>
+    <a data-navigo href="/about">О проекте</a>
   </nav>
   <div class="app-header__widgets">
     <CartWidget />

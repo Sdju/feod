@@ -6,7 +6,7 @@ export default defineNuxtConfig({
   serverDir: 'src/app/server',
   // Страницы Nuxt и есть слой pages FEOD: файловый роутинг совпадает с его моделью по умолчанию.
   dir: { pages: '../pages' },
-  alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  alias: { '#shop': fileURLToPath(new URL('./src', import.meta.url)) },
   app: { head: { title: 'FEOD Shop', titleTemplate: '%s - FEOD Shop' } },
   modules: ['@pinia/nuxt'],
   css: ['~/styles/main.css'],

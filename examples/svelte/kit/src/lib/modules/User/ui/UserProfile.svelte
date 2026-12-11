@@ -1,5 +1,5 @@
 <script lang="ts">
-  import MainButton from '@/common/ui/MainButton.svelte'
+  import MainButton from '$lib/common/ui/MainButton.svelte'
   import { useUser } from '../store/context'
   import type { User } from '../store/user.svelte'
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import MainButton from '@/common/ui/MainButton.vue'
+import MainButton from '#shop/common/ui/MainButton.vue'
 import type { CartItem } from '../store/cart'
 
 interface Props {

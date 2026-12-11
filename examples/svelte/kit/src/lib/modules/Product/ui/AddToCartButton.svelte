@@ -1,6 +1,6 @@
 <script lang="ts">
-  import MainButton from '@/common/ui/MainButton.svelte'
-  import { useCart } from '@/modules/Cart'
+  import MainButton from '$lib/common/ui/MainButton.svelte'
+  import { useCart } from '$lib/modules/Cart'
   import type { Product } from '../types'
 
   let { product }: { product: Product } = $props()

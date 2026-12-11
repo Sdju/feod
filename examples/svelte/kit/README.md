@@ -4,6 +4,8 @@
 
 Демонстрационный магазин на Svelte 5, SvelteKit и TypeScript с серверным рендерингом через `@sveltejs/adapter-node`. Есть главная, каталог, страница товара `/catalog/[id]`, корзина, профиль и страница проекта. Корзина и профиль хранятся в памяти браузера; после обновления страницы состояние возвращается к исходному. Здесь нет базы данных, аккаунтов, реальных заказов и оплаты.
 
+Страница корзины читает имя через `useUser()` из контекста и передаёт его в `CartView`. При оформлении компонент сохраняет имя, количество и сумму в локальном состоянии до очистки корзины.
+
 ## Запуск из чистого checkout
 
 Нужны Node.js 24 и pnpm из корневого `package.json`. Команды выполняются из корня репозитория:
@@ -53,7 +55,7 @@ src/
 
 Маршруты `+page.svelte` только подключают компоненты `lib/pages`; бизнес-логика находится в модулях. `+layout.svelte` при создании component tree создаёт отдельные экземпляры Cart и User и устанавливает их через Svelte context. Сторы — классы на рунах (`*.svelte.ts`) внутри модулей; экземпляры создаёт `provide*()`, module-level singleton не экспортируется. Поэтому SSR-запросы не разделяют состояние между деревьями компонентов. После гидратации изменения работают в пределах вкладки и не сохраняются после следующей полной загрузки.
 
-FEOD использует `srcRoot: "src"`, слой `app: "routes"`, слои страниц и модулей из `src/lib`, а `aliasRoot: "src/lib"` согласован с Vite/TypeScript алиасом `@/`. ESLint и Oxlint загружают общую конфигурацию с preset `strict` и явным корнем. ESLint проверяет Svelte-разметку и скрипты; ссылки в модулях, страницах и layout строятся штатным `resolve()` из `$app/paths`, поэтому правило `svelte/no-navigation-without-resolve` включено без исключений. Заголовок каждой страницы задаёт её `+page.svelte` через `<svelte:head>`. Oxlint проверяет Svelte script blocks; его парсер пока не анализирует markup. `svelte-check`, production-сборка и Playwright проверяют компоненты и поведение в браузере.
+FEOD использует `srcRoot: "src"`, слой `app: "routes"`, слои страниц и модулей из `src/lib`, а `aliasRoot: "src/lib"` согласован со встроенным алиасом SvelteKit `$lib/`. ESLint и Oxlint загружают общую конфигурацию с preset `strict` и явным корнем. ESLint проверяет Svelte-разметку и скрипты; ссылки в модулях, страницах и layout строятся штатным `resolve()` из `$app/paths`, поэтому правило `svelte/no-navigation-without-resolve` включено без исключений. Заголовок каждой страницы задаёт её `+page.svelte` через `<svelte:head>`. Oxlint проверяет Svelte script blocks; его парсер пока не анализирует markup. `svelte-check`, production-сборка и Playwright проверяют компоненты и поведение в браузере.
 
 ```sh
 pnpm --filter @open-feod/example-sveltekit lint
@@ -61,7 +63,7 @@ pnpm --filter @open-feod/example-sveltekit lint:oxlint
 pnpm --filter @open-feod/example-sveltekit test:architecture
 ```
 
-Граничная проверка временно добавляет компоненты в Product и в `lib/pages` и прогоняет оба настоящих линтера: публичные `@/modules/Cart` и `@/modules/Product/index.server` проходят, приватные `@/modules/Cart/store/cart.svelte` и `@/modules/Product/data` завершаются FEOD-ошибкой.
+Граничная проверка временно добавляет компоненты в Product и в `lib/pages` и прогоняет оба настоящих линтера: публичные `$lib/modules/Cart` и `$lib/modules/Product/index.server` проходят, приватные `$lib/modules/Cart/store/cart.svelte` и `$lib/modules/Product/data` завершаются FEOD-ошибкой.
 
 ## Проверка Chromium
 
@@ -69,5 +71,7 @@ pnpm --filter @open-feod/example-sveltekit test:architecture
 pnpm --filter @open-feod/example-sveltekit exec playwright install chromium
 CI=true pnpm --filter @open-feod/example-sveltekit test:e2e --project=chromium
 ```
+
+Если порт 4177 занят, задайте `E2E_PORT=14177` при запуске Playwright.
 
 Playwright проверяет каталог, корзину, виджет, профиль, labels, глубокие ссылки и title, историю браузера, отдельное SSR-представление в независимых контекстах и ширину 390 px без горизонтального переполнения. Тестовый preview запускается Node adapter на 4177, а обычный dev-сервер использует 5177.

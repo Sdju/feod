@@ -1,4 +1,4 @@
-import placeholder from '@/common/assets/img/placeholder.png'
+import placeholder from '$lib/common/assets/img/placeholder.png'
 
 export interface User {
   id: number

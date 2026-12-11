@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import MainButton from '@/common/ui/MainButton.vue'
+import MainButton from '#shop/common/ui/MainButton.vue'
 import { useUserStore } from '../store/user'
 import type { User } from '../store/user'
 

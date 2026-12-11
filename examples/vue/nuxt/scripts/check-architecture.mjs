@@ -6,6 +6,9 @@ import { createRequire } from 'node:module'
 import { spawnSync } from 'node:child_process'
 import { ESLint } from 'eslint'
 
+// Oxlint runs with its own config even when launched from a Vite+ shell.
+delete process.env.VP_VERSION
+
 const rootDir = fileURLToPath(new URL('..', import.meta.url))
 const require = createRequire(import.meta.url)
 const oxlintCli = path.join(path.dirname(require.resolve('oxlint/package.json')), 'bin/oxlint')
@@ -20,11 +23,11 @@ const ts = source => `import '${source}'\n`
 
 // [место, файл, импорт, ожидаемое правило или null]
 const cases = [
-  ['module', 'BoundaryExample.vue', '@/modules/Cart', null],
-  ['module', 'BoundaryExample.vue', '@/modules/Cart/store/cart', 'layer-imports'],
-  ['server', 'boundary.get.ts', '@/modules/Product/server', null],
-  ['page', 'BoundaryExample.vue', '@/modules/Product/server', 'confine'],
-  ['page', 'BoundaryExample.vue', '@/modules/Product/data', 'layer-imports'],
+  ['module', 'BoundaryExample.vue', '#shop/modules/Cart', null],
+  ['module', 'BoundaryExample.vue', '#shop/modules/Cart/store/cart', 'layer-imports'],
+  ['server', 'boundary.get.ts', '#shop/modules/Product/server', null],
+  ['page', 'BoundaryExample.vue', '#shop/modules/Product/server', 'confine'],
+  ['page', 'BoundaryExample.vue', '#shop/modules/Product/data', 'layer-imports'],
 ]
 
 try {

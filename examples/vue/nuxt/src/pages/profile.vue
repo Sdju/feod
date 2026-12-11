@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UserProfile } from '@/modules/User'
+import { UserProfile } from '#shop/modules/User'
 
 useHead({ title: 'Профиль' })
 </script>
