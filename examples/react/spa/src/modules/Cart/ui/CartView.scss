@@ -7,7 +7,7 @@
 
   &__empty {
     text-align: center;
-    padding: 48px;
+    padding: clamp(12px, 4vw, 48px);
     background: #f5f5f5;
     border-radius: 8px;
   }

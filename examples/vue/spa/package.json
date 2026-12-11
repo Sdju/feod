@@ -48,6 +48,9 @@
   },
   "feod": {
     "srcRoot": "src",
+    "modules": { "requirePublicEntry": true },
+    "submodules": { "visibility": "parent-only" },
+    "cycles": { "modules": true, "files": true },
     "layerDirs": {
       "global": "globals"
     }

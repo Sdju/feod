@@ -1,9 +1,18 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+import { createReceipt, OrderReceipt, type Receipt } from '../modules/Receipt'
 import { useCartStore } from '../store/cart'
 import CartItem from './CartItem.vue'
 import MainButton from '@/common/ui/MainButton.vue'
 
+const props = defineProps<{ buyer: string }>()
 const cartStore = useCartStore()
+const receipt = ref<Receipt>()
+
+function checkout() {
+  receipt.value = createReceipt(props.buyer, cartStore)
+  cartStore.clearCart()
+}
 </script>
 
 <template>
@@ -33,7 +42,7 @@ const cartStore = useCartStore()
         </div>
         <MainButton
           size="large"
-          @click="cartStore.clearCart"
+          @click="checkout"
         >
           Оформить заказ
         </MainButton>
@@ -44,6 +53,10 @@ const cartStore = useCartStore()
       v-else
       class="cart-view__empty"
     >
+      <OrderReceipt
+        v-if="receipt"
+        v-bind="receipt"
+      />
       <p>Ваша корзина пуста</p>
     </div>
   </div>
@@ -59,7 +72,7 @@ const cartStore = useCartStore()
 
   &__empty {
     text-align: center;
-    padding: 48px;
+    padding: clamp(12px, 4vw, 48px);
     background: #f5f5f5;
     border-radius: 8px;
   }

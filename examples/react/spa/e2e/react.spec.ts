@@ -33,6 +33,10 @@ test("catalog and cart work together through module public APIs", async ({ page 
   await expect(total).toContainText("1000 ₽");
 
   await page.getByRole("button", { name: "Оформить заказ" }).click();
+  const receipt = page.getByRole("status").filter({ hasText: "Заказ оформлен" });
+  await expect(receipt).toContainText("Покупатель: Иван Иванов");
+  await expect(receipt).toContainText("Товаров: 1");
+  await expect(receipt).toContainText("Сумма заказа: 1000 ₽");
   await expect(page.getByText("Ваша корзина пуста", { exact: true })).toBeVisible();
   await expect(page.locator(".cart-widget__total")).toHaveText("0 ₽");
   await expect(page.locator(".cart-widget__counter")).toHaveCount(0);
@@ -142,4 +146,24 @@ test("direct routes and browser history preserve module state", async ({ page })
   await page.getByRole("link", { name: "На главную", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Добро пожаловать в FEOD Shop" })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("checkout uses the saved profile and captures totals before clearing the cart", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/profile");
+  await page.getByRole("button", { name: "Редактировать", exact: true }).click();
+  await page.getByLabel("Имя", { exact: true }).fill("Анна Петрова");
+  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await page.getByRole("link", { name: "Каталог", exact: true }).click();
+  const product = page.getByRole("article").filter({ hasText: "Продукт 1" });
+  await product.getByRole("button", { name: "В корзину", exact: true }).click();
+  await page.getByRole("button", { name: "Открыть корзину" }).click();
+  await page.getByRole("button", { name: "+", exact: true }).click();
+  await page.getByRole("button", { name: "Оформить заказ" }).click();
+  const receipt = page.getByRole("status").filter({ hasText: "Заказ оформлен" });
+  await expect(receipt).toContainText("Покупатель: Анна Петрова");
+  await expect(receipt).toContainText("Товаров: 2");
+  await expect(receipt).toContainText("Сумма заказа: 2000 ₽");
+  await expect(page.getByText("Ваша корзина пуста", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
