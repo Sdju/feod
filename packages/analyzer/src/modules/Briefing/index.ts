@@ -3,11 +3,20 @@ import path from "node:path";
 
 import { loadFeodConfig, type NormalizedRootConfig } from "@o-feod/config";
 
+import { createIgnoreMatcher } from "../../common/ignore.js";
 import { isSourceFile, toPosix } from "../../common/path.js";
 import { getInventory, type InventoryModule } from "../Inventory/index.js";
 import { getLayers } from "../Layers/index.js";
 import { profileLayers, readProfile, type ProfileInfo } from "../Profile/index.js";
-import { analyzeRoot, type Importer, type LayerEdge, type ModuleEdge, type RootReport } from "../Report/index.js";
+import {
+  analyzeRoot,
+  graphOptionsFrom,
+  importKind,
+  type Importer,
+  type LayerEdge,
+  type ModuleEdge,
+  type RootReport,
+} from "../Report/index.js";
 
 export type { ProfileInfo };
 
@@ -101,23 +110,6 @@ function isFile(target: string) {
   return fs.existsSync(target) && fs.statSync(target).isFile();
 }
 
-function graphOptionsFrom(rootDir: string, srcRoot: string, config: NormalizedRootConfig) {
-  return {
-    rootDir,
-    srcRoot,
-    layers: config.layers,
-    layerDirs: config.layerDirs,
-    ignore: config.ignore,
-    singleFileModules: config.singleFileModules,
-    transitModules: config.transitModules,
-    publicEntries: config.modules.publicEntries,
-    aliasPrefix: config.aliasPrefix,
-    aliasRoot: config.aliasRoot,
-    layerAliases: config.layerAliases,
-    typeEdges: config.cycles.types,
-  };
-}
-
 function findEntry(dir: string, publicEntries: readonly string[]): string | null {
   for (const name of [...publicEntries, ...ENTRY_NAMES]) {
     if (isFile(path.join(dir, name))) return name;
@@ -145,13 +137,18 @@ function layerTop(srcRoot: string, layerDir: string) {
   return rel.split("/")[0] ?? "";
 }
 
-function listUncovered(rootDir: string, srcRoot: string, layers: readonly LayerBrief[]): string[] {
+function listUncovered(
+  rootDir: string,
+  srcRoot: string,
+  layers: readonly LayerBrief[],
+  isIgnored: (file: string) => boolean,
+): string[] {
   const rootPath = path.join(rootDir, srcRoot);
   if (!isDirectory(rootPath)) return [];
   const layerRoots = new Set(layers.map(layer => layerTop(srcRoot, layer.dir)).filter(Boolean));
   return fs
     .readdirSync(rootPath)
-    .filter(entry => !layerRoots.has(entry))
+    .filter(entry => !layerRoots.has(entry) && !isIgnored(path.join(rootPath, entry)))
     .sort();
 }
 
@@ -159,6 +156,9 @@ function submoduleNames(ownerRoot: string, inventory: readonly InventoryModule[]
   const prefix = `${ownerRoot}/modules/`;
   const names = new Set<string>();
   for (const module of inventory) {
+    if (module.kind === "transit-submodule" && path.posix.dirname(module.ownerRoot) === ownerRoot) {
+      names.add(path.posix.basename(module.ownerRoot));
+    }
     if (!module.ownerRoot.startsWith(prefix)) continue;
     const rest = module.ownerRoot.slice(prefix.length);
     const child = rest.split("/")[0];
@@ -193,6 +193,7 @@ function extraFileModules(
   modulesDir: string,
   known: ReadonlySet<string>,
   allowSingleFile: boolean,
+  isIgnored: (file: string) => boolean,
 ): ModuleBrief[] {
   if (allowSingleFile) return [];
   const dir = path.join(rootDir, modulesDir);
@@ -204,7 +205,7 @@ function extraFileModules(
       const ownerRoot = `${modulesDir}/${name}`;
       if (known.has(ownerRoot) || !isSourceFile(name)) return [];
       const full = path.join(dir, name);
-      if (!isFile(full)) return [];
+      if (isIgnored(full) || !isFile(full)) return [];
       return [
         {
           name: path.posix.parse(name).name,
@@ -240,7 +241,7 @@ function briefModule(
   const importers = uniqueImporters(analyzed?.importedBy ?? []);
   const importedBy: ModuleBrief["importedBy"] = {
     count: importers.length,
-    deep: importers.filter(item => !item.viaPublicApi).length,
+    deep: importers.filter(item => importKind(item) === "deep").length,
     layers: importerLayers(importers),
   };
   if (extra.module) importedBy.files = importers;
@@ -266,6 +267,7 @@ function briefRoot(
 ): RootBrief {
   const rootDir = path.resolve(options.rootDir);
   const srcRoot = toPosix(options.srcRoot);
+  const isIgnored = createIgnoreMatcher(options.ignore, rootDir);
   const report = analyzeRoot(options, extra);
   const inventory = getInventory(options);
   const resolved = getLayers(srcRoot, options.layerDirs, options.layers);
@@ -287,7 +289,7 @@ function briefRoot(
     .filter(module => !extra.module || analyzedByPath.has(module.ownerRoot))
     .map(module => briefModule(module, analyzedByPath.get(module.ownerRoot), inventory.modules, options, extra));
   const extras = modulesLayer
-    ? extraFileModules(rootDir, modulesLayer.dir, known, options.singleFileModules ?? false).filter(
+    ? extraFileModules(rootDir, modulesLayer.dir, known, options.singleFileModules ?? false, isIgnored).filter(
         module => !extra.module || module.name === extra.module || module.path.endsWith(`/${extra.module}`),
       )
     : [];
@@ -303,7 +305,7 @@ function briefRoot(
     moduleCycles: report.moduleCycles,
     fileCycles: report.fileCycles,
     layerEdges: report.layerEdges,
-    uncovered: listUncovered(rootDir, srcRoot, layers),
+    uncovered: listUncovered(rootDir, srcRoot, layers, isIgnored),
     flags: {
       modulePages: config.modulePages,
       singleFileModules: config.singleFileModules,
@@ -480,7 +482,9 @@ export function renderMapText(brief: ProjectBrief): string {
       out.push(`  modules (${root.modules.length}):`);
       for (const module of root.modules) {
         const notes = [
-          module.kind === "single-file" ? "single-file" : module.entry ? module.entry : "NO ENTRY",
+          module.kind === "single-file"
+            ? "single-file"
+            : (module.entry ?? (module.transit && module.kind === "directory" ? "" : "NO ENTRY")),
           module.transit ? "transit" : "",
           module.submodules.length ? `submodules: ${module.submodules.join(", ")}` : "",
           module.hasPages ? "pages" : "",
@@ -489,7 +493,7 @@ export function renderMapText(brief: ProjectBrief): string {
         ].filter(Boolean);
         out.push(`    ${module.name}  ${notes.join("  ")}`);
         for (const importer of module.importedBy.files ?? []) {
-          const via = importer.viaPublicApi ? "public" : "deep";
+          const via = importKind(importer);
           const layer = importer.fromLayer ?? "?";
           const fromModule = importer.fromModule ? ` ${importer.fromModule}` : "";
           out.push(`      <- ${importer.fromFile}  [${layer}${fromModule} ${via}]`);

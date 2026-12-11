@@ -109,6 +109,23 @@ describe("module dependency cycles", () => {
     expect(included.cycles.map(cycle => cycle.labels.join(" -> "))).toEqual(["A -> B -> A"]);
   });
 
+  it("reports cycles between public adapters of one transit module", () => {
+    const rootDir = tempRoot();
+    write(rootDir, "src/app/main.js", "export {};");
+    write(rootDir, "src/modules/agents/a/index.js", "import '../b/index.js';");
+    write(rootDir, "src/modules/agents/b/index.js", "import '../a/index.js';");
+    const config = createConfig({ transitModules: ["agents"], cycles: { modules: true } }, { rootDir });
+    const messages = new Linter({ cwd: rootDir }).verify("export {};", [config], {
+      filename: path.join(rootDir, "src/app/main.js"),
+    });
+    expect(messages).toEqual([
+      expect.objectContaining({
+        messageId: "moduleCycle",
+        message: expect.stringContaining("agents/a -> agents/b -> agents/a"),
+      }),
+    ]);
+  });
+
   it("reports module cycles once through createConfig", () => {
     const rootDir = tempRoot();
     write(rootDir, "src/app/main.js", "export {};\n");

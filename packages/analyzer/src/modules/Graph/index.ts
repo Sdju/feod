@@ -5,9 +5,8 @@ import { listFiles } from "../../common/fs.js";
 import { createIgnoreMatcher, type IgnorePatterns } from "../../common/ignore.js";
 import { isSourceFile, toPosix } from "../../common/path.js";
 import { extractStaticDependencies, type ExtractedDependency } from "../ExtractImports/index.js";
-import { getInventory, type InventoryOptions } from "../Inventory/index.js";
+import { getInventory, indexOwners, type InventoryOptions } from "../Inventory/index.js";
 import { getLayerAliases, getLayerDirs, getLayers } from "../Layers/index.js";
-import { formatModuleName, getModuleContext } from "../Modules/index.js";
 import { resolveImportOffline, type ResolveOptions } from "../Resolve/index.js";
 import { cyclesFromEdges, type GraphCycle } from "./cycles.js";
 
@@ -132,49 +131,31 @@ export function listDependencies(options: GraphOptions): DependencyRecord[] {
 
 /** Build the module-owner value-import graph for one FEOD root. */
 export function buildModuleGraph(options: GraphOptions): ModuleGraph {
-  const rootDir = path.resolve(options.rootDir);
   const srcRoot = toPosix(options.srcRoot);
   const inventory = getInventory(options);
   const layers = getLayers(srcRoot, options.layerDirs, options.layers);
   const modulesLayer = layers.find(layer => layer.role === "modules");
   const edges = new Map<string, Set<string>>();
-  const labels = new Map<string, string>();
 
   if (!modulesLayer) {
     return { srcRoot, edges, dependencies: [], cycles: [] };
   }
 
-  const files = new Set<string>();
-  for (const module of inventory.modules) {
-    for (const file of module.files) {
-      if (isSourceFile(file)) files.add(file);
-    }
-  }
-  const dependencies = collectValueDependencies([...files].sort(), options, options.typeEdges === "include");
+  const { byFile, names } = indexOwners(inventory, modulesLayer.dir);
+  const files = [...byFile.keys()].filter(isSourceFile).sort();
+  const dependencies = collectValueDependencies(files, options, options.typeEdges === "include");
 
   for (const dependency of dependencies) {
     if (!dependency.toFile) continue;
-    const from = getModuleContext(
-      path.join(rootDir, dependency.fromFile),
-      rootDir,
-      modulesLayer.dir,
-      options.singleFileModules ?? false,
-    );
-    const to = getModuleContext(
-      path.join(rootDir, dependency.toFile),
-      rootDir,
-      modulesLayer.dir,
-      options.singleFileModules ?? false,
-    );
+    const from = byFile.get(dependency.fromFile);
+    const to = byFile.get(dependency.toFile);
     if (!from || !to || from.ownerRoot === to.ownerRoot) continue;
     if (dependency.typeOnly && from.ownerRoot.startsWith(`${to.ownerRoot}/`)) continue;
-    labels.set(from.ownerRoot, formatModuleName(from));
-    labels.set(to.ownerRoot, formatModuleName(to));
     if (!edges.has(from.ownerRoot)) edges.set(from.ownerRoot, new Set());
     edges.get(from.ownerRoot)!.add(to.ownerRoot);
   }
 
-  const cycles = cyclesFromEdges(edges, node => labels.get(node) ?? node).map(cycle => ({
+  const cycles = cyclesFromEdges(edges, node => names.get(node) ?? node).map(cycle => ({
     ...cycle,
     owners: cycle.nodes,
   }));

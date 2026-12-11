@@ -1,3 +1,4 @@
+import type { SubmodulePolicy } from "@o-feod/config";
 import path from "node:path";
 
 import { toPosix } from "../../common/path.js";
@@ -88,4 +89,19 @@ export function formatModuleName(context: ModuleContext) {
   return context.isSubmodule && context.submoduleName
     ? `${context.moduleName}/modules/${context.submoduleName}`
     : context.moduleName;
+}
+
+/** Access between nearest owners; transit modules retain their separate policy. */
+type Owner = Pick<ModuleContext, "ownerRoot" | "parentRoot" | "isSubmodule">;
+export function moduleAccess(from: Owner | null, to: Owner, policy: SubmodulePolicy = {}) {
+  if (from?.ownerRoot === to.ownerRoot) return "implementation";
+  const parentToChild = from !== null && from.ownerRoot === to.parentRoot;
+  const childToParent = from !== null && from.parentRoot === to.ownerRoot;
+  if (policy.visibility === "parent-only" && to.isSubmodule && !parentToChild && !childToParent) return "forbidden";
+  if (
+    (parentToChild && policy.parentImports === "implementation") ||
+    (childToParent && (policy.childImportsParent ?? "implementation") === "implementation")
+  )
+    return "implementation";
+  return "public";
 }

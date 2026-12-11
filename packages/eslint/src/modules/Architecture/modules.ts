@@ -26,19 +26,7 @@ export const publicEntriesSchema = {
   items: { type: "string", minLength: 1, pattern: "^(?!\\.{1,2}$)[^/\\\\*?\\[\\]{}]+$" },
 };
 
-/** Access between nearest owners; transit modules retain their separate policy. */
-export function moduleAccess(from: ModuleContext | null, to: ModuleContext, policy: SubmodulePolicy = {}) {
-  if (from?.ownerRoot === to.ownerRoot) return "implementation";
-  const parentToChild = from !== null && from.ownerRoot === to.parentRoot;
-  const childToParent = from !== null && from.parentRoot === to.ownerRoot;
-  if (policy.visibility === "parent-only" && to.isSubmodule && !parentToChild && !childToParent) return "forbidden";
-  if (
-    (parentToChild && policy.parentImports === "implementation") ||
-    (childToParent && (policy.childImportsParent ?? "implementation") === "implementation")
-  )
-    return "implementation";
-  return "public";
-}
+export { moduleAccess } from "@o-feod/analyzer";
 
 type TransitType = "submodule" | "private";
 

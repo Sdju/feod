@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { loadFeodConfig, type NormalizedRootConfig } from "@o-feod/config";
+import { loadFeodConfig, type NormalizedRootConfig, type SubmodulePolicy } from "@o-feod/config";
 
 import { toPosix } from "../../common/path.js";
 import {
@@ -11,9 +11,9 @@ import {
   type GraphCycle,
   type GraphOptions,
 } from "../Graph/index.js";
-import { getInventory, type InventoryModule } from "../Inventory/index.js";
+import { getInventory, indexOwners, type InventoryModule } from "../Inventory/index.js";
 import { getLayers, layerForFile } from "../Layers/index.js";
-import { formatModuleName, getModuleContext, isPublicEntryImport } from "../Modules/index.js";
+import { moduleAccess, isPublicEntryImport } from "../Modules/index.js";
 
 export type AnalyzeOptions = {
   /** Restrict the report to this module name or owner path fragment. */
@@ -43,6 +43,8 @@ export type Importer = {
   fromModule: string | null;
   toFile: string;
   viaPublicApi: boolean;
+  /** True only for permitted imports of implementation files. */
+  allowedImplementation?: boolean;
   specifier: string;
   typeOnly: boolean;
 };
@@ -78,11 +80,14 @@ export type ProjectReport = {
   roots: RootReport[];
 };
 
-function graphOptionsFrom(rootDir: string, srcRoot: string, config: NormalizedRootConfig): GraphOptions {
+type ReportOptions = GraphOptions & { submodules?: SubmodulePolicy };
+
+export function graphOptionsFrom(rootDir: string, srcRoot: string, config: NormalizedRootConfig) {
   return {
     rootDir,
     srcRoot,
     layers: config.layers,
+    submodules: config.submodules,
     layerDirs: config.layerDirs,
     ignore: config.ignore,
     singleFileModules: config.singleFileModules,
@@ -111,8 +116,37 @@ function serializeFileEdge(dependency: DependencyRecord): FileEdge | null {
   };
 }
 
+function owner(module: InventoryModule) {
+  const isSubmodule = module.depth > 0;
+  const parentRoot = isSubmodule ? path.posix.dirname(path.posix.dirname(module.ownerRoot)) : undefined;
+  return { ownerRoot: module.ownerRoot, parentRoot, isSubmodule };
+}
+
+function permitsImplementation(
+  from: InventoryModule | undefined,
+  to: InventoryModule,
+  file: string,
+  options: ReportOptions,
+) {
+  if (!from) return false;
+  if (options.transitModules?.includes(to.moduleName)) {
+    return (
+      file.startsWith(`${to.ownerRoot}/_/`) &&
+      to.depth === 0 &&
+      from.moduleName === to.moduleName &&
+      from.ownerRoot.startsWith(`${to.ownerRoot}/`) &&
+      !from.ownerRoot.startsWith(`${to.ownerRoot}/modules/`)
+    );
+  }
+  return moduleAccess(owner(from), owner(to), options.submodules) === "implementation";
+}
+
+export function importKind(importer: Importer) {
+  return importer.viaPublicApi ? "public" : importer.allowedImplementation ? "implementation" : "deep";
+}
+
 /** One FEOD root: module graph, importers from every layer, cycles. */
-export function analyzeRoot(options: GraphOptions, extra: AnalyzeOptions = {}): RootReport {
+export function analyzeRoot(options: ReportOptions, extra: AnalyzeOptions = {}): RootReport {
   const rootDir = path.resolve(options.rootDir);
   const srcRoot = toPosix(options.srcRoot);
   const layers = getLayers(srcRoot, options.layerDirs, options.layers);
@@ -122,14 +156,7 @@ export function analyzeRoot(options: GraphOptions, extra: AnalyzeOptions = {}): 
   const fileGraph = buildFileGraph(options);
   const dependencies = listDependencies(options);
   const publicEntries = options.publicEntries ?? [];
-  const allowSingleFile = options.singleFileModules ?? false;
-  const modulesDir = modulesLayer?.dir;
-
-  const names = new Map<string, string>();
-  for (const module of inventory.modules) {
-    const context = getModuleContext(path.join(rootDir, module.ownerRoot), rootDir, modulesDir ?? "", allowSingleFile);
-    names.set(module.ownerRoot, context ? formatModuleName(context) : module.names.join("/"));
-  }
+  const { byFile, names } = indexOwners(inventory, modulesLayer?.dir ?? "");
 
   const moduleEdges: ModuleEdge[] = [...moduleGraph.edges.entries()].flatMap(([from, targets]) =>
     [...targets].map(to => ({
@@ -157,17 +184,23 @@ export function analyzeRoot(options: GraphOptions, extra: AnalyzeOptions = {}): 
       const key = `${fromLayer.name}\0${toLayer.name}`;
       layerCounts.set(key, (layerCounts.get(key) ?? 0) + 1);
     }
-    if (!modulesDir) continue;
-    const to = getModuleContext(path.join(rootDir, dependency.toFile), rootDir, modulesDir, allowSingleFile);
-    if (!to) continue;
-    const from = getModuleContext(path.join(rootDir, dependency.fromFile), rootDir, modulesDir, allowSingleFile);
-    if (from?.ownerRoot === to.ownerRoot) continue;
+    const to = byFile.get(dependency.toFile);
+    const from = byFile.get(dependency.fromFile);
+    if (!to || from?.ownerRoot === to.ownerRoot) continue;
+    const viaPublicApi = isPublicEntryImport(
+      path.join(rootDir, dependency.toFile),
+      to.ownerRoot,
+      rootDir,
+      publicEntries,
+    );
+    const allowedImplementation = !viaPublicApi && permitsImplementation(from, to, dependency.toFile, options);
     const importer: Importer = {
       fromFile: dependency.fromFile,
       fromLayer: fromLayer?.name ?? null,
-      fromModule: from ? formatModuleName(from) : null,
+      fromModule: from ? (names.get(from.ownerRoot) ?? null) : null,
       toFile: dependency.toFile,
-      viaPublicApi: isPublicEntryImport(path.join(rootDir, dependency.toFile), to.ownerRoot, rootDir, publicEntries),
+      viaPublicApi,
+      ...(allowedImplementation ? { allowedImplementation } : {}),
       specifier: dependency.specifier,
       typeOnly: dependency.typeOnly,
     };
@@ -253,7 +286,7 @@ export function renderAnalyzeText(report: ProjectReport): string {
         const imports = module.imports.length ? `  imports: ${module.imports.join(", ")}` : "";
         out.push(`    ${module.name}  ${module.path}${imports}`);
         for (const importer of module.importedBy) {
-          const via = importer.viaPublicApi ? "public" : "deep";
+          const via = importKind(importer);
           const layer = importer.fromLayer ?? "?";
           const fromModule = importer.fromModule ? ` ${importer.fromModule}` : "";
           out.push(`      <- ${importer.fromFile}  [${layer}${fromModule} ${via}]`);

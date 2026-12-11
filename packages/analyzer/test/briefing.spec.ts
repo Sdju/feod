@@ -96,3 +96,87 @@ describe("mapProject", () => {
     expect(mapProject(rootDir).findings.map(finding => finding.code)).not.toContain("common-index");
   });
 });
+
+describe("multi-root architecture", () => {
+  function project(config: Record<string, unknown>) {
+    const dir = tempRoot();
+    write(
+      dir,
+      "package.json",
+      JSON.stringify({ feod: { rootDefault: config, roots: { "packages/server": {}, "packages/core": {} } } }),
+    );
+    return dir;
+  }
+
+  it("assigns imports, module filters and cycles to individual transit adapters", () => {
+    const dir = project({ transitModules: ["agents"], submodules: { visibility: "parent-only" } });
+    write(dir, "packages/server/app/main.ts", "import '../modules/agents/a/index.ts'");
+    write(dir, "packages/server/modules/agents/a/index.ts", "import '../b'; import '../_/shared'");
+    write(dir, "packages/server/modules/agents/b/index.ts", "import '../a'");
+    write(dir, "packages/server/modules/agents/_/shared.ts", "export {}");
+    write(dir, "packages/server/modules/other/index.ts", "import '../agents/_/shared'; import '../agents/b/private'");
+    write(dir, "packages/server/modules/agents/b/private.ts", "export {}");
+    const brief = mapProject(dir);
+    const server = brief.roots.find(r => r.root === "packages/server")!;
+    expect(server.modules.find(m => m.name === "agents")?.submodules).toEqual(["a", "b"]);
+    expect(server.moduleCycles.map(c => c.labels)).toEqual([["agents/a", "agents/b", "agents/a"]]);
+    expect(brief.summary.deepImports).toBe(2);
+    const selected = mapProject(dir, { module: "agents/a" });
+    const modules = selected.roots.flatMap(r => r.modules);
+    expect(modules.map(m => m.name)).toEqual(["agents/a"]);
+    expect(modules[0]!.importedBy).toMatchObject({ count: 2, deep: 0 });
+    expect(modules[0]!.importedBy.files?.every(item => item.viaPublicApi)).toBe(true);
+    expect(renderMapText(brief)).not.toContain("agents  NO ENTRY");
+  });
+
+  it("keeps adapter internals private with custom entries, including imports from another adapter", () => {
+    const dir = project({ transitModules: ["agents"], modules: { publicEntries: ["api.ts"] } });
+    write(dir, "packages/server/modules/agents/a/api.ts", "import '../b/api'; import '../b/index'");
+    write(dir, "packages/server/modules/agents/b/api.ts", "export {}");
+    write(dir, "packages/server/modules/agents/b/index.ts", "export {}");
+    write(dir, "packages/server/modules/agents/README.md", "notes");
+    const brief = mapProject(dir, { module: "agents/b" });
+    const adapter = brief.roots.flatMap(r => r.modules)[0]!;
+    expect(adapter.entry).toBe("api.ts");
+    expect(adapter.importedBy).toMatchObject({ count: 2, deep: 1 });
+    expect(adapter.importedBy.files?.map(i => i.fromModule)).toEqual(["agents/a", "agents/a"]);
+    expect(mapProject(dir).summary.modules).toBe(3);
+  });
+
+  it.each([
+    ["implementation", "public", 1],
+    ["public", "implementation", 1],
+    ["public", "public", 2],
+    ["implementation", "implementation", 0],
+  ])("honors childImportsParent=%s and parentImports=%s", (childImportsParent, parentImports, deep) => {
+    const dir = project({ submodules: { childImportsParent, parentImports } });
+    write(dir, "packages/core/modules/os/index.ts", "import './modules/linux/internal'");
+    write(dir, "packages/core/modules/os/contract.ts", "export type T = string");
+    write(dir, "packages/core/modules/os/modules/linux/index.ts", "import type {T} from '../../contract'");
+    write(dir, "packages/core/modules/os/modules/linux/internal.ts", "export {}");
+    const brief = mapProject(dir);
+    expect(brief.summary.deepImports).toBe(deep);
+    const selected = mapProject(dir, { module: "os" });
+    const importer = selected.roots.flatMap(r => r.modules)[0]!.importedBy.files![0]!;
+    expect(importer.viaPublicApi).toBe(false);
+    expect(renderMapText(selected)).toContain(
+      childImportsParent === "implementation" ? "os/modules/linux implementation]" : "os/modules/linux deep]",
+    );
+  });
+
+  it("applies root ignore patterns to uncovered entries and loose module files", () => {
+    const dir = project({ ignore: ["**/node_modules/**", "**/package.json", "**/generated.ts"] });
+    for (const file of [
+      "node_modules/x/index.ts",
+      "package.json",
+      "modules/generated.ts",
+      "modules/loose.ts",
+      "outside.ts",
+    ]) {
+      write(dir, "packages/server/" + file, "{}");
+    }
+    const server = mapProject(dir).roots.find(r => r.root === "packages/server")!;
+    expect(server.uncovered).toEqual(["outside.ts"]);
+    expect(server.modules.map(m => m.name)).toEqual(["loose"]);
+  });
+});

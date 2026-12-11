@@ -69,3 +69,12 @@ node scripts/bench-analyzer.mjs 5000 3
 The arguments control file count and repetitions. Each file has two runtime dependencies
 and a type-only import. Timings include file discovery, parsing, resolution and cycle
 detection. Fixture creation, cleanup and graph assertions are outside the timed section.
+
+## Import paths
+
+Transit adapters have distinct names such as `agents/a` and `agents/b`. Pass the
+full adapter name to the `module` filter to inspect its importers and edges.
+An importer with `viaPublicApi: false` and `allowedImplementation: true` accesses
+an implementation under the configured parent/child policy or its own transit
+container's private core. These imports stay in the report and do not increase
+`deepImports`. Use the linter to enforce visibility and layer permissions.

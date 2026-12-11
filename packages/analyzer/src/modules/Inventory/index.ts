@@ -115,6 +115,7 @@ function discoverModules(
       for (const file of moduleFiles) {
         if (!file.startsWith(`${ownerRoot}/`)) continue;
         const rest = file.slice(ownerRoot.length + 1);
+        if (!rest.includes("/")) continue;
         const [first] = rest.split("/");
         if (first && first !== "modules" && first !== "_") transitChildren.add(first);
       }
@@ -127,7 +128,7 @@ function discoverModules(
       if (rest.startsWith("modules/")) return false;
       if (transit) {
         const first = rest.split("/")[0];
-        if (first && first !== "_") return false;
+        if (rest.includes("/") && first && first !== "_") return false;
       }
       return true;
     });
@@ -332,4 +333,16 @@ export function getInventory(options: InventoryOptions): RootInventory {
 /** Test helper: drop run-scoped inventory cache. */
 export function clearInventoryState() {
   runCache.clear();
+}
+
+/** Keep the inventory's exact owner, including adapters that omit the modules/ segment. */
+export function indexOwners(inventory: RootInventory, modulesDir: string) {
+  const byFile = new Map<string, InventoryModule>();
+  const names = new Map<string, string>();
+  for (const module of inventory.modules) {
+    const name = module.kind === "single-file" ? module.moduleName : module.ownerRoot.slice(modulesDir.length + 1);
+    names.set(module.ownerRoot, name);
+    for (const file of module.files) byFile.set(file, module);
+  }
+  return { byFile, names };
 }

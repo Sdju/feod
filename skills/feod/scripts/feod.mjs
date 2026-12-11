@@ -22150,46 +22150,6 @@ function isSourceFile(relativePath) {
 	if (base.endsWith(".d.ts") || base.endsWith(".d.mts") || base.endsWith(".d.cts")) return false;
 	return SOURCE_EXTENSIONS.has(path.posix.extname(base));
 }
-function getModuleContext(filePath, rootDir, modulesDir, allowSingleFile = false) {
-	const relative = toPosix(path.relative(rootDir, filePath));
-	const prefix = `${modulesDir}/`;
-	if (!relative.startsWith(prefix)) return null;
-	const parts = relative.slice(prefix.length).split("/");
-	const moduleName = parts[0];
-	if (!moduleName) return null;
-	if (parts.length === 1 && path.posix.extname(moduleName)) {
-		if (!allowSingleFile) return null;
-		const ownerRoot = `${modulesDir}/${moduleName}`;
-		return {
-			moduleName: path.posix.parse(moduleName).name,
-			isSubmodule: false,
-			isSingleFile: true,
-			moduleRoot: ownerRoot,
-			ownerRoot,
-			depth: 0
-		};
-	}
-	const moduleRoot = `${modulesDir}/${moduleName}`;
-	let ownerRoot = moduleRoot;
-	let parentRoot;
-	let depth = 0;
-	for (let cursor = 1; parts[cursor] === "modules" && parts[cursor + 1]; cursor += 2) {
-		parentRoot = ownerRoot;
-		ownerRoot += `/modules/${parts[cursor + 1]}`;
-		depth += 1;
-	}
-	return {
-		moduleName,
-		isSingleFile: false,
-		moduleRoot,
-		ownerRoot,
-		parentRoot,
-		depth,
-		isSubmodule: depth > 0,
-		submoduleRoot: depth ? ownerRoot : void 0,
-		submoduleName: depth ? ownerRoot.slice(moduleRoot.length + 9) : void 0
-	};
-}
 /** Empty entries preserve index.* matching; directory shorthand stays supported. */
 function isPublicEntryImport(resolvedPath, ownerRoot, rootDir, entries = []) {
 	const root = path.join(rootDir, ownerRoot);
@@ -22199,8 +22159,13 @@ function isPublicEntryImport(resolvedPath, ownerRoot, rootDir, entries = []) {
 	const name = path.basename(normalized);
 	return entries.length ? entries.includes(name) : name === "index" || name.startsWith("index.");
 }
-function formatModuleName(context) {
-	return context.isSubmodule && context.submoduleName ? `${context.moduleName}/modules/${context.submoduleName}` : context.moduleName;
+function moduleAccess(from, to, policy = {}) {
+	if (from?.ownerRoot === to.ownerRoot) return "implementation";
+	const parentToChild = from !== null && from.ownerRoot === to.parentRoot;
+	const childToParent = from !== null && from.parentRoot === to.ownerRoot;
+	if (policy.visibility === "parent-only" && to.isSubmodule && !parentToChild && !childToParent) return "forbidden";
+	if (parentToChild && policy.parentImports === "implementation" || childToParent && (policy.childImportsParent ?? "implementation") === "implementation") return "implementation";
+	return "public";
 }
 const builtins = /* @__PURE__ */ new Set([...builtinModules, ...builtinModules.map((name) => `node:${name}`)]);
 const FILE_EXTENSIONS = [
@@ -22487,7 +22452,9 @@ function discoverModules(modulesDir, allFiles, options) {
 		const transitChildren = /* @__PURE__ */ new Set();
 		if (transit) for (const file of moduleFiles) {
 			if (!file.startsWith(`${ownerRoot}/`)) continue;
-			const [first] = file.slice(ownerRoot.length + 1).split("/");
+			const rest = file.slice(ownerRoot.length + 1);
+			if (!rest.includes("/")) continue;
+			const [first] = rest.split("/");
 			if (first && first !== "modules" && first !== "_") transitChildren.add(first);
 		}
 		const owned = moduleFiles.filter((file) => {
@@ -22497,7 +22464,7 @@ function discoverModules(modulesDir, allFiles, options) {
 			if (rest.startsWith("modules/")) return false;
 			if (transit) {
 				const first = rest.split("/")[0];
-				if (first && first !== "_") return false;
+				if (rest.includes("/") && first && first !== "_") return false;
 			}
 			return true;
 		});
@@ -22628,6 +22595,20 @@ function getInventory(options) {
 	const inventory = buildInventory(options);
 	runCache.set(key, inventory);
 	return inventory;
+}
+/** Keep the inventory's exact owner, including adapters that omit the modules/ segment. */
+function indexOwners(inventory, modulesDir) {
+	const byFile = /* @__PURE__ */ new Map();
+	const names = /* @__PURE__ */ new Map();
+	for (const module of inventory.modules) {
+		const name = module.kind === "single-file" ? module.moduleName : module.ownerRoot.slice(modulesDir.length + 1);
+		names.set(module.ownerRoot, name);
+		for (const file of module.files) byFile.set(file, module);
+	}
+	return {
+		byFile,
+		names
+	};
 }
 function stronglyConnected(nodes, edges) {
 	let index = 0;
@@ -22763,29 +22744,24 @@ function listDependencies(options) {
 }
 /** Build the module-owner value-import graph for one FEOD root. */
 function buildModuleGraph(options) {
-	const rootDir = path.resolve(options.rootDir);
 	const srcRoot = toPosix(options.srcRoot);
 	const inventory = getInventory(options);
 	const modulesLayer = getLayers(srcRoot, options.layerDirs, options.layers).find((layer) => layer.role === "modules");
 	const edges = /* @__PURE__ */ new Map();
-	const labels = /* @__PURE__ */ new Map();
 	if (!modulesLayer) return {
 		srcRoot,
 		edges,
 		dependencies: [],
 		cycles: []
 	};
-	const files = /* @__PURE__ */ new Set();
-	for (const module of inventory.modules) for (const file of module.files) if (isSourceFile(file)) files.add(file);
-	const dependencies = collectValueDependencies([...files].sort(), options, options.typeEdges === "include");
+	const { byFile, names } = indexOwners(inventory, modulesLayer.dir);
+	const dependencies = collectValueDependencies([...byFile.keys()].filter(isSourceFile).sort(), options, options.typeEdges === "include");
 	for (const dependency of dependencies) {
 		if (!dependency.toFile) continue;
-		const from = getModuleContext(path.join(rootDir, dependency.fromFile), rootDir, modulesLayer.dir, options.singleFileModules ?? false);
-		const to = getModuleContext(path.join(rootDir, dependency.toFile), rootDir, modulesLayer.dir, options.singleFileModules ?? false);
+		const from = byFile.get(dependency.fromFile);
+		const to = byFile.get(dependency.toFile);
 		if (!from || !to || from.ownerRoot === to.ownerRoot) continue;
 		if (dependency.typeOnly && from.ownerRoot.startsWith(`${to.ownerRoot}/`)) continue;
-		labels.set(from.ownerRoot, formatModuleName(from));
-		labels.set(to.ownerRoot, formatModuleName(to));
 		if (!edges.has(from.ownerRoot)) edges.set(from.ownerRoot, /* @__PURE__ */ new Set());
 		edges.get(from.ownerRoot).add(to.ownerRoot);
 	}
@@ -22793,7 +22769,7 @@ function buildModuleGraph(options) {
 		srcRoot,
 		edges,
 		dependencies,
-		cycles: cyclesFromEdges(edges, (node) => labels.get(node) ?? node).map((cycle) => ({
+		cycles: cyclesFromEdges(edges, (node) => names.get(node) ?? node).map((cycle) => ({
 			...cycle,
 			owners: cycle.nodes
 		}))
@@ -22819,11 +22795,12 @@ function buildFileGraph(options) {
 		cycles: cyclesFromEdges(edges)
 	};
 }
-function graphOptionsFrom$1(rootDir, srcRoot, config) {
+function graphOptionsFrom(rootDir, srcRoot, config) {
 	return {
 		rootDir,
 		srcRoot,
 		layers: config.layers,
+		submodules: config.submodules,
 		layerDirs: config.layerDirs,
 		ignore: config.ignore,
 		singleFileModules: config.singleFileModules,
@@ -22849,6 +22826,23 @@ function serializeFileEdge(dependency) {
 		kind: dependency.kind
 	};
 }
+function owner(module) {
+	const isSubmodule = module.depth > 0;
+	const parentRoot = isSubmodule ? path.posix.dirname(path.posix.dirname(module.ownerRoot)) : void 0;
+	return {
+		ownerRoot: module.ownerRoot,
+		parentRoot,
+		isSubmodule
+	};
+}
+function permitsImplementation(from, to, file, options) {
+	if (!from) return false;
+	if (options.transitModules?.includes(to.moduleName)) return file.startsWith(`${to.ownerRoot}/_/`) && to.depth === 0 && from.moduleName === to.moduleName && from.ownerRoot.startsWith(`${to.ownerRoot}/`) && !from.ownerRoot.startsWith(`${to.ownerRoot}/modules/`);
+	return moduleAccess(owner(from), owner(to), options.submodules) === "implementation";
+}
+function importKind(importer) {
+	return importer.viaPublicApi ? "public" : importer.allowedImplementation ? "implementation" : "deep";
+}
 /** One FEOD root: module graph, importers from every layer, cycles. */
 function analyzeRoot(options, extra = {}) {
 	const rootDir = path.resolve(options.rootDir);
@@ -22860,13 +22854,7 @@ function analyzeRoot(options, extra = {}) {
 	const fileGraph = buildFileGraph(options);
 	const dependencies = listDependencies(options);
 	const publicEntries = options.publicEntries ?? [];
-	const allowSingleFile = options.singleFileModules ?? false;
-	const modulesDir = modulesLayer?.dir;
-	const names = /* @__PURE__ */ new Map();
-	for (const module of inventory.modules) {
-		const context = getModuleContext(path.join(rootDir, module.ownerRoot), rootDir, modulesDir ?? "", allowSingleFile);
-		names.set(module.ownerRoot, context ? formatModuleName(context) : module.names.join("/"));
-	}
+	const { byFile, names } = indexOwners(inventory, modulesLayer?.dir ?? "");
 	const moduleEdges = [...moduleGraph.edges.entries()].flatMap(([from, targets]) => [...targets].map((to) => ({
 		from,
 		to,
@@ -22888,17 +22876,18 @@ function analyzeRoot(options, extra = {}) {
 			const key = `${fromLayer.name}\0${toLayer.name}`;
 			layerCounts.set(key, (layerCounts.get(key) ?? 0) + 1);
 		}
-		if (!modulesDir) continue;
-		const to = getModuleContext(path.join(rootDir, dependency.toFile), rootDir, modulesDir, allowSingleFile);
-		if (!to) continue;
-		const from = getModuleContext(path.join(rootDir, dependency.fromFile), rootDir, modulesDir, allowSingleFile);
-		if (from?.ownerRoot === to.ownerRoot) continue;
+		const to = byFile.get(dependency.toFile);
+		const from = byFile.get(dependency.fromFile);
+		if (!to || from?.ownerRoot === to.ownerRoot) continue;
+		const viaPublicApi = isPublicEntryImport(path.join(rootDir, dependency.toFile), to.ownerRoot, rootDir, publicEntries);
+		const allowedImplementation = !viaPublicApi && permitsImplementation(from, to, dependency.toFile, options);
 		const importer = {
 			fromFile: dependency.fromFile,
 			fromLayer: fromLayer?.name ?? null,
-			fromModule: from ? formatModuleName(from) : null,
+			fromModule: from ? names.get(from.ownerRoot) ?? null : null,
 			toFile: dependency.toFile,
-			viaPublicApi: isPublicEntryImport(path.join(rootDir, dependency.toFile), to.ownerRoot, rootDir, publicEntries),
+			viaPublicApi,
+			...allowedImplementation ? { allowedImplementation } : {},
 			specifier: dependency.specifier,
 			typeOnly: dependency.typeOnly
 		};
@@ -22943,7 +22932,7 @@ function analyzeProject(rootDir, options = {}) {
 	return {
 		rootDir: loaded.rootDir,
 		configSource: configLabel,
-		roots: Object.entries(loaded.config.roots).map(([srcRoot, config]) => analyzeRoot(graphOptionsFrom$1(loaded.rootDir, srcRoot, config), options))
+		roots: Object.entries(loaded.config.roots).map(([srcRoot, config]) => analyzeRoot(graphOptionsFrom(loaded.rootDir, srcRoot, config), options))
 	};
 }
 function formatCycle$1(cycle) {
@@ -22961,7 +22950,7 @@ function renderAnalyzeText(report) {
 				const imports = module.imports.length ? `  imports: ${module.imports.join(", ")}` : "";
 				out.push(`    ${module.name}  ${module.path}${imports}`);
 				for (const importer of module.importedBy) {
-					const via = importer.viaPublicApi ? "public" : "deep";
+					const via = importKind(importer);
 					const layer = importer.fromLayer ?? "?";
 					const fromModule = importer.fromModule ? ` ${importer.fromModule}` : "";
 					out.push(`      <- ${importer.fromFile}  [${layer}${fromModule} ${via}]`);
@@ -23024,22 +23013,6 @@ function isDirectory$1(target) {
 function isFile(target) {
 	return fs.existsSync(target) && fs.statSync(target).isFile();
 }
-function graphOptionsFrom(rootDir, srcRoot, config) {
-	return {
-		rootDir,
-		srcRoot,
-		layers: config.layers,
-		layerDirs: config.layerDirs,
-		ignore: config.ignore,
-		singleFileModules: config.singleFileModules,
-		transitModules: config.transitModules,
-		publicEntries: config.modules.publicEntries,
-		aliasPrefix: config.aliasPrefix,
-		aliasRoot: config.aliasRoot,
-		layerAliases: config.layerAliases,
-		typeEdges: config.cycles.types
-	};
-}
 function findEntry$1(dir, publicEntries) {
 	for (const name of [...publicEntries, ...ENTRY_NAMES$1]) if (isFile(path.join(dir, name))) return name;
 	return null;
@@ -23054,16 +23027,17 @@ function entryName(module, rootDir, publicEntries) {
 function layerTop(srcRoot, layerDir) {
 	return (layerDir === srcRoot ? "" : layerDir.startsWith(`${srcRoot}/`) ? layerDir.slice(srcRoot.length + 1) : layerDir).split("/")[0] ?? "";
 }
-function listUncovered(rootDir, srcRoot, layers) {
+function listUncovered(rootDir, srcRoot, layers, isIgnored) {
 	const rootPath = path.join(rootDir, srcRoot);
 	if (!isDirectory$1(rootPath)) return [];
 	const layerRoots = new Set(layers.map((layer) => layerTop(srcRoot, layer.dir)).filter(Boolean));
-	return fs.readdirSync(rootPath).filter((entry) => !layerRoots.has(entry)).sort();
+	return fs.readdirSync(rootPath).filter((entry) => !layerRoots.has(entry) && !isIgnored(path.join(rootPath, entry))).sort();
 }
 function submoduleNames(ownerRoot, inventory) {
 	const prefix = `${ownerRoot}/modules/`;
 	const names = /* @__PURE__ */ new Set();
 	for (const module of inventory) {
+		if (module.kind === "transit-submodule" && path.posix.dirname(module.ownerRoot) === ownerRoot) names.add(path.posix.basename(module.ownerRoot));
 		if (!module.ownerRoot.startsWith(prefix)) continue;
 		const child = module.ownerRoot.slice(prefix.length).split("/")[0];
 		if (child) names.add(child);
@@ -23090,14 +23064,15 @@ function importerLayers(importers) {
 		count
 	})).sort((a, b) => a.layer.localeCompare(b.layer));
 }
-function extraFileModules(rootDir, modulesDir, known, allowSingleFile) {
+function extraFileModules(rootDir, modulesDir, known, allowSingleFile, isIgnored) {
 	if (allowSingleFile) return [];
 	const dir = path.join(rootDir, modulesDir);
 	if (!isDirectory$1(dir)) return [];
 	return fs.readdirSync(dir).sort().flatMap((name) => {
 		const ownerRoot = `${modulesDir}/${name}`;
 		if (known.has(ownerRoot) || !isSourceFile(name)) return [];
-		if (!isFile(path.join(dir, name))) return [];
+		const full = path.join(dir, name);
+		if (isIgnored(full) || !isFile(full)) return [];
 		return [{
 			name: path.posix.parse(name).name,
 			path: ownerRoot,
@@ -23124,7 +23099,7 @@ function briefModule(module, analyzed, inventory, options, extra) {
 	const importers = uniqueImporters(analyzed?.importedBy ?? []);
 	const importedBy = {
 		count: importers.length,
-		deep: importers.filter((item) => !item.viaPublicApi).length,
+		deep: importers.filter((item) => importKind(item) === "deep").length,
 		layers: importerLayers(importers)
 	};
 	if (extra.module) importedBy.files = importers;
@@ -23145,6 +23120,7 @@ function briefModule(module, analyzed, inventory, options, extra) {
 function briefRoot(options, config, extra) {
 	const rootDir = path.resolve(options.rootDir);
 	const srcRoot = toPosix(options.srcRoot);
+	const isIgnored = createIgnoreMatcher(options.ignore, rootDir);
 	const report = analyzeRoot(options, extra);
 	const inventory = getInventory(options);
 	const resolved = getLayers(srcRoot, options.layerDirs, options.layers);
@@ -23163,7 +23139,7 @@ function briefRoot(options, config, extra) {
 	const known = new Set(inventory.modules.map((module) => module.ownerRoot));
 	const modulesLayer = layers.find((layer) => layer.role === "modules");
 	const fromInventory = inventory.modules.filter((module) => !extra.module || analyzedByPath.has(module.ownerRoot)).map((module) => briefModule(module, analyzedByPath.get(module.ownerRoot), inventory.modules, options, extra));
-	const extras = modulesLayer ? extraFileModules(rootDir, modulesLayer.dir, known, options.singleFileModules ?? false).filter((module) => !extra.module || module.name === extra.module || module.path.endsWith(`/${extra.module}`)) : [];
+	const extras = modulesLayer ? extraFileModules(rootDir, modulesLayer.dir, known, options.singleFileModules ?? false, isIgnored).filter((module) => !extra.module || module.name === extra.module || module.path.endsWith(`/${extra.module}`)) : [];
 	return {
 		root: srcRoot,
 		exists: isDirectory$1(path.join(rootDir, srcRoot)),
@@ -23175,7 +23151,7 @@ function briefRoot(options, config, extra) {
 		moduleCycles: report.moduleCycles,
 		fileCycles: report.fileCycles,
 		layerEdges: report.layerEdges,
-		uncovered: listUncovered(rootDir, srcRoot, layers),
+		uncovered: listUncovered(rootDir, srcRoot, layers, isIgnored),
 		flags: {
 			modulePages: config.modulePages,
 			singleFileModules: config.singleFileModules,
@@ -23293,7 +23269,7 @@ function renderMapText(brief) {
 			out.push(`  modules (${root.modules.length}):`);
 			for (const module of root.modules) {
 				const notes = [
-					module.kind === "single-file" ? "single-file" : module.entry ? module.entry : "NO ENTRY",
+					module.kind === "single-file" ? "single-file" : module.entry ?? (module.transit && module.kind === "directory" ? "" : "NO ENTRY"),
 					module.transit ? "transit" : "",
 					module.submodules.length ? `submodules: ${module.submodules.join(", ")}` : "",
 					module.hasPages ? "pages" : "",
@@ -23302,7 +23278,7 @@ function renderMapText(brief) {
 				].filter(Boolean);
 				out.push(`    ${module.name}  ${notes.join("  ")}`);
 				for (const importer of module.importedBy.files ?? []) {
-					const via = importer.viaPublicApi ? "public" : "deep";
+					const via = importKind(importer);
 					const layer = importer.fromLayer ?? "?";
 					const fromModule = importer.fromModule ? ` ${importer.fromModule}` : "";
 					out.push(`      <- ${importer.fromFile}  [${layer}${fromModule} ${via}]`);

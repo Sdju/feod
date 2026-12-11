@@ -6,6 +6,7 @@ export type { Layer, LayerAliases, LayerDirs, LayerSet } from "../modules/Layers
 
 export {
   getModuleContext,
+  moduleAccess,
   formatModuleName,
   isPublicEntryImport,
   isPublicModuleImport,
