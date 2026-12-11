@@ -47,6 +47,14 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node scripts/sync-feod-schema.mjs --check
+      - name: Check config and analyzer
+        run: |
+          pnpm --filter @o-feod/config build
+          pnpm --filter @o-feod/config typecheck
+          pnpm --filter @o-feod/config test
+          pnpm --filter @o-feod/analyzer build
+          pnpm --filter @o-feod/analyzer typecheck
+          pnpm --filter @o-feod/analyzer test
       - name: Self-lint and test Oxlint
         run: pnpm --filter @o-feod/oxlint-structure-plugin test
       - name: Self-lint and test ESLint

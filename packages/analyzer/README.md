@@ -56,3 +56,16 @@ the full import dump including every importer file.
 `extractStaticDependencies` and `resolveImportOffline` are the same functions
 the linters call. `ModuleGraph.edges` is a `Map` (not JSON-safe); prefer
 `analyzeProject` for serialized output.
+
+## Graph benchmark
+
+From the repository root, build the analyzer and run the synthetic file graph benchmark.
+
+```sh
+pnpm --filter @o-feod/analyzer... build
+node scripts/bench-analyzer.mjs 5000 3
+```
+
+The arguments control file count and repetitions. Each file has two runtime dependencies
+and a type-only import. Timings include file discovery, parsing, resolution and cycle
+detection. Fixture creation, cleanup and graph assertions are outside the timed section.

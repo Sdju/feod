@@ -10,6 +10,7 @@ import {
   clearGraphState,
   clearInventoryState,
   extractStaticDependencies,
+  getFileGraph,
 } from "../src/app/index.js";
 
 const temporary: string[] = [];
@@ -40,7 +41,7 @@ describe("extractStaticDependencies", () => {
       export type { C } from './c';
       void import('./d');
       const x = require('./e');
-      typeof import('./f');
+      type F = typeof import('./f');
     `);
     expect(
       deps
@@ -112,6 +113,20 @@ describe("module dependency cycles", () => {
 });
 
 describe("file dependency cycles", () => {
+  it("resolves compact alias imports and refreshes file edges between runs", () => {
+    const rootDir = tempRoot();
+    const options = { rootDir, srcRoot: "src" };
+    write(rootDir, "src/common/a.ts", "import{b}from '@/common/b'; export const a = 1;");
+    write(rootDir, "src/common/b.ts", "import {a} from './a'; export const b = 1;");
+    expect(getFileGraph(options).cycles).toHaveLength(1);
+    expect(getFileGraph({ ...options, aliasPrefix: "~" }).cycles).toEqual([]);
+    expect(getFileGraph(options).cycles).toHaveLength(1);
+
+    write(rootDir, "src/common/a.ts", `const sample = "import {b} from './b'"; export const a = 1;`);
+    clearGraphState();
+    expect(getFileGraph(options).cycles).toEqual([]);
+  });
+
   it("detects file-level cycles that stay inside one module owner", () => {
     const rootDir = tempRoot();
     write(rootDir, "src/app/main.js", "export {};\n");

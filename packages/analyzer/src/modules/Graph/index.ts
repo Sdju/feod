@@ -9,16 +9,14 @@ import { getInventory, type InventoryOptions } from "../Inventory/index.js";
 import { getLayerAliases, getLayerDirs, getLayers } from "../Layers/index.js";
 import { formatModuleName, getModuleContext } from "../Modules/index.js";
 import { resolveImportOffline, type ResolveOptions } from "../Resolve/index.js";
+import { cyclesFromEdges, type GraphCycle } from "./cycles.js";
 
 export type DependencyRecord = ExtractedDependency & {
   fromFile: string;
   toFile?: string;
 };
 
-export type GraphCycle = {
-  nodes: string[];
-  labels: string[];
-};
+export type { GraphCycle } from "./cycles.js";
 
 /** @deprecated Use GraphCycle. */
 export type ModuleCycle = GraphCycle & { owners: string[] };
@@ -94,72 +92,6 @@ function listLayerSourceFiles(options: GraphOptions): string[] {
   return [...files].sort();
 }
 
-function stronglyConnected(nodes: string[], edges: Map<string, Set<string>>): string[][] {
-  let index = 0;
-  const stack: string[] = [];
-  const onStack = new Set<string>();
-  const indices = new Map<string, number>();
-  const lowlinks = new Map<string, number>();
-  const components: string[][] = [];
-
-  function strongConnect(node: string) {
-    indices.set(node, index);
-    lowlinks.set(node, index);
-    index += 1;
-    stack.push(node);
-    onStack.add(node);
-
-    for (const next of edges.get(node) ?? []) {
-      if (!indices.has(next)) {
-        strongConnect(next);
-        lowlinks.set(node, Math.min(lowlinks.get(node)!, lowlinks.get(next)!));
-      } else if (onStack.has(next)) {
-        lowlinks.set(node, Math.min(lowlinks.get(node)!, indices.get(next)!));
-      }
-    }
-
-    if (lowlinks.get(node) === indices.get(node)) {
-      const component: string[] = [];
-      let current: string;
-      do {
-        current = stack.pop()!;
-        onStack.delete(current);
-        component.push(current);
-      } while (current !== node);
-      components.push(component);
-    }
-  }
-
-  for (const node of nodes) {
-    if (!indices.has(node)) strongConnect(node);
-  }
-  return components;
-}
-
-function cycleFromComponent(nodes: string[], edges: Map<string, Set<string>>): string[] | null {
-  if (nodes.length === 1) {
-    const sole = nodes[0]!;
-    return edges.get(sole)?.has(sole) ? [sole, sole] : null;
-  }
-  const set = new Set(nodes);
-  const start = [...nodes].sort()[0]!;
-  const route = [start];
-  const visited = new Set<string>([start]);
-  while (route.length <= nodes.length + 1) {
-    const current = route[route.length - 1]!;
-    const next = [...(edges.get(current) ?? [])]
-      .filter(node => set.has(node))
-      .sort((a, b) => a.localeCompare(b))
-      .find(node => !visited.has(node) || node === start);
-    if (!next) break;
-    route.push(next);
-    if (next === start) return route;
-    visited.add(next);
-  }
-  const ordered = [...nodes].sort();
-  return [...ordered, ordered[0]!];
-}
-
 function collectValueDependencies(
   files: readonly string[],
   options: GraphOptions,
@@ -191,21 +123,6 @@ function collectValueDependencies(
     }
   }
   return dependencies;
-}
-
-function cyclesFromEdges(edges: Map<string, Set<string>>, label = (node: string) => node): GraphCycle[] {
-  const nodes = [...new Set([...edges.keys(), ...[...edges.values()].flatMap(set => [...set])])].sort();
-  const cycles: GraphCycle[] = [];
-  for (const component of stronglyConnected(nodes, edges)) {
-    const route = cycleFromComponent(component, edges);
-    if (!route) continue;
-    cycles.push({
-      nodes: route,
-      labels: route.map(label),
-    });
-  }
-  cycles.sort((a, b) => a.nodes.join("\0").localeCompare(b.nodes.join("\0")));
-  return cycles;
 }
 
 /** All resolved local dependencies across FEOD layers, including type-only edges. */
@@ -270,11 +187,12 @@ export function buildFileGraph(options: GraphOptions): FileGraph {
   const srcRoot = toPosix(options.srcRoot);
   const files = listLayerSourceFiles(options);
   const dependencies = collectValueDependencies(files, options);
+  const fileSet = new Set(files);
   const edges = new Map<string, Set<string>>();
 
   for (const dependency of dependencies) {
     if (!dependency.toFile || dependency.fromFile === dependency.toFile) continue;
-    if (!files.includes(dependency.toFile)) continue;
+    if (!fileSet.has(dependency.toFile)) continue;
     if (!edges.has(dependency.fromFile)) edges.set(dependency.fromFile, new Set());
     edges.get(dependency.fromFile)!.add(dependency.toFile);
   }

@@ -31,10 +31,7 @@ function emptySummary() {
   return { modules: 0, moduleEdges: 0, importers: 0, deepImports: 0, moduleCycles: 0, fileCycles: 0 };
 }
 
-function workspacePayload(
-  rootDir: string,
-  projects: WorkspaceMap["projects"],
-): WorkspaceMap {
+function workspacePayload(rootDir: string, projects: WorkspaceMap["projects"]): WorkspaceMap {
   const summary = projects.reduce(
     (acc, project) => {
       const s = project.brief?.summary ?? emptySummary();

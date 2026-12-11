@@ -41,7 +41,7 @@ describe("module dependency cycles", () => {
       export type { C } from './c';
       void import('./d');
       const x = require('./e');
-      typeof import('./f');
+      type F = typeof import('./f');
     `);
     expect(
       deps

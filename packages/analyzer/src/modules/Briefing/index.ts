@@ -7,13 +7,7 @@ import { isSourceFile, toPosix } from "../../common/path.js";
 import { getInventory, type InventoryModule } from "../Inventory/index.js";
 import { getLayers } from "../Layers/index.js";
 import { profileLayers, readProfile, type ProfileInfo } from "../Profile/index.js";
-import {
-  analyzeRoot,
-  type Importer,
-  type LayerEdge,
-  type ModuleEdge,
-  type RootReport,
-} from "../Report/index.js";
+import { analyzeRoot, type Importer, type LayerEdge, type ModuleEdge, type RootReport } from "../Report/index.js";
 
 export type { ProfileInfo };
 
@@ -456,10 +450,7 @@ function formatImportedBy(module: ModuleBrief) {
 
 /** Compact human-readable briefing: structure, counts, edges, findings. */
 export function renderMapText(brief: ProjectBrief): string {
-  const out = [
-    `FEOD map: ${brief.rootDir}`,
-    `config:  ${brief.configSource ?? "defaults (no feod config)"}`,
-  ];
+  const out = [`FEOD map: ${brief.rootDir}`, `config:  ${brief.configSource ?? "defaults (no feod config)"}`];
   if (brief.profile) {
     const values = Object.entries(brief.profile.values)
       .map(([key, value]) => `${key}=${value}`)
@@ -474,7 +465,10 @@ export function renderMapText(brief: ProjectBrief): string {
   );
 
   for (const root of brief.roots) {
-    out.push("", `root ${root.root}  (alias ${root.aliasPrefix} -> ${root.aliasRoot})${root.exists ? "" : "  MISSING"}`);
+    out.push(
+      "",
+      `root ${root.root}  (alias ${root.aliasPrefix} -> ${root.aliasRoot})${root.exists ? "" : "  MISSING"}`,
+    );
     for (const layer of root.layers) {
       const role = layer.role && layer.role !== layer.name ? ` [${layer.role}]` : "";
       const imports = layer.imports.length ? `  imports: ${layer.imports.join(", ")}` : "  imports: none";

@@ -24,10 +24,12 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@babel/parser": "7.29.9",
     "@o-feod/config": "workspace:^",
     "picomatch": "catalog:"
   },
   "devDependencies": {
+    "@babel/types": "7.29.8",
     "@types/node": "catalog:",
     "@types/picomatch": "catalog:",
     "typescript": "catalog:typescript6",

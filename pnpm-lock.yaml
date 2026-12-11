@@ -590,6 +590,9 @@ importers:
 
   packages/analyzer:
     dependencies:
+      '@babel/parser':
+        specifier: 7.29.9
+        version: 7.29.9
       '@o-feod/config':
         specifier: workspace:^
         version: link:../config
@@ -597,6 +600,9 @@ importers:
         specifier: 'catalog:'
         version: 4.0.7
     devDependencies:
+      '@babel/types':
+        specifier: 7.29.8
+        version: 7.29.8
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.4
