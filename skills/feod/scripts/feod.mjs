@@ -9585,7 +9585,7 @@ function existingPath(candidate) {
 	} catch {}
 	return null;
 }
-function isFile(candidate) {
+function isFile$1(candidate) {
 	try {
 		return fs.statSync(candidate).isFile();
 	} catch {
@@ -9596,7 +9596,7 @@ function isFile(candidate) {
 function resolveExistingPath(candidate) {
 	const direct = existingPath(candidate);
 	if (direct) {
-		if (isFile(direct)) return direct;
+		if (isFile$1(direct)) return direct;
 		for (const index of INDEX_FILES) {
 			const indexed = existingPath(path.join(direct, index));
 			if (indexed) return indexed;
@@ -9612,7 +9612,7 @@ function resolveExistingPath(candidate) {
 	const runtimeExtension = path.extname(candidate);
 	for (const extension of sourceExtensions[runtimeExtension] ?? []) {
 		const source = existingPath(candidate.slice(0, -runtimeExtension.length) + extension);
-		if (source && isFile(source)) return source;
+		if (source && isFile$1(source)) return source;
 	}
 	for (const extension of FILE_EXTENSIONS) {
 		const withExt = existingPath(candidate + extension);
@@ -10122,7 +10122,7 @@ function buildFileGraph(options) {
 		cycles: cyclesFromEdges(edges)
 	};
 }
-function graphOptionsFrom(rootDir, srcRoot, config) {
+function graphOptionsFrom$1(rootDir, srcRoot, config) {
 	return {
 		rootDir,
 		srcRoot,
@@ -10246,10 +10246,10 @@ function analyzeProject(rootDir, options = {}) {
 	return {
 		rootDir: loaded.rootDir,
 		configSource: configLabel,
-		roots: Object.entries(loaded.config.roots).map(([srcRoot, config]) => analyzeRoot(graphOptionsFrom(loaded.rootDir, srcRoot, config), options))
+		roots: Object.entries(loaded.config.roots).map(([srcRoot, config]) => analyzeRoot(graphOptionsFrom$1(loaded.rootDir, srcRoot, config), options))
 	};
 }
-function formatCycle(cycle) {
+function formatCycle$1(cycle) {
 	return cycle.labels.join(" -> ");
 }
 /** Compact human-readable report: module edges, importers, cycles. */
@@ -10279,9 +10279,359 @@ function renderAnalyzeText(report) {
 			out.push("  layer edges:");
 			for (const edge of root.layerEdges) out.push(`    ${edge.from} -> ${edge.to}  ${edge.count}`);
 		}
+		out.push(root.moduleCycles.length ? `  module cycles: ${root.moduleCycles.map(formatCycle$1).join("; ")}` : "  module cycles: none");
+		out.push(root.fileCycles.length ? `  file cycles: ${root.fileCycles.map(formatCycle$1).join("; ")}` : "  file cycles: none");
+	}
+	return `${out.join("\n")}\n`;
+}
+const PROFILE_FILE$1 = "feod.profile.md";
+const clean$1 = (value) => value.trim().replace(/^`|`$/g, "").trim();
+/** Reads the `| key | value |` table of feod.profile.md; everything else in the file is ignored. */
+function readProfile$1(rootDir) {
+	const path = join(rootDir, PROFILE_FILE$1);
+	if (!existsSync(path)) return null;
+	const values = {};
+	for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
+		const match = /^\|([^|]+)\|([^|]+)\|\s*$/.exec(line);
+		if (!match) continue;
+		const key = clean$1(match[1]);
+		const value = clean$1(match[2]);
+		if (!key || /^-+$/.test(key) || key.toLowerCase() === "parameter") continue;
+		values[key] = value;
+	}
+	return {
+		path: PROFILE_FILE$1,
+		values
+	};
+}
+/** Layer directory names listed in the profile ("app, pages, modules"), or null when absent. */
+function profileLayers$1(profile) {
+	const value = profile?.values.layers;
+	if (!value) return null;
+	return value.split(",").map((item) => item.trim()).filter(Boolean);
+}
+const ENTRY_NAMES$1 = [
+	"index.ts",
+	"index.tsx",
+	"index.js",
+	"index.jsx",
+	"index.mjs",
+	"index.mts",
+	"index.vue",
+	"index.svelte"
+];
+const REQUIRED_ROLES$1 = /* @__PURE__ */ new Set(["modules"]);
+function isDirectory$1(target) {
+	return fs.existsSync(target) && fs.statSync(target).isDirectory();
+}
+function isFile(target) {
+	return fs.existsSync(target) && fs.statSync(target).isFile();
+}
+function graphOptionsFrom(rootDir, srcRoot, config) {
+	return {
+		rootDir,
+		srcRoot,
+		layers: config.layers,
+		layerDirs: config.layerDirs,
+		ignore: config.ignore,
+		singleFileModules: config.singleFileModules,
+		transitModules: config.transitModules,
+		publicEntries: config.modules.publicEntries,
+		aliasPrefix: config.aliasPrefix,
+		aliasRoot: config.aliasRoot,
+		layerAliases: config.layerAliases,
+		typeEdges: config.cycles.types
+	};
+}
+function findEntry$1(dir, publicEntries) {
+	for (const name of [...publicEntries, ...ENTRY_NAMES$1]) if (isFile(path.join(dir, name))) return name;
+	return null;
+}
+function entryName(module, rootDir, publicEntries) {
+	if (module.kind === "single-file") return path.posix.basename(module.ownerRoot);
+	const direct = new Set(module.files.filter((file) => path.posix.dirname(file) === module.ownerRoot).map((file) => path.posix.basename(file)));
+	for (const name of [...publicEntries, ...ENTRY_NAMES$1]) if (direct.has(name)) return name;
+	for (const name of direct) if (name === "index" || name.startsWith("index.")) return name;
+	return findEntry$1(path.join(rootDir, module.ownerRoot), publicEntries);
+}
+function layerTop(srcRoot, layerDir) {
+	return (layerDir === srcRoot ? "" : layerDir.startsWith(`${srcRoot}/`) ? layerDir.slice(srcRoot.length + 1) : layerDir).split("/")[0] ?? "";
+}
+function listUncovered(rootDir, srcRoot, layers) {
+	const rootPath = path.join(rootDir, srcRoot);
+	if (!isDirectory$1(rootPath)) return [];
+	const layerRoots = new Set(layers.map((layer) => layerTop(srcRoot, layer.dir)).filter(Boolean));
+	return fs.readdirSync(rootPath).filter((entry) => !layerRoots.has(entry)).sort();
+}
+function submoduleNames(ownerRoot, inventory) {
+	const prefix = `${ownerRoot}/modules/`;
+	const names = /* @__PURE__ */ new Set();
+	for (const module of inventory) {
+		if (!module.ownerRoot.startsWith(prefix)) continue;
+		const child = module.ownerRoot.slice(prefix.length).split("/")[0];
+		if (child) names.add(child);
+	}
+	return [...names].sort();
+}
+function uniqueImporters(importers) {
+	const seen = /* @__PURE__ */ new Map();
+	for (const importer of importers) {
+		const key = `${importer.fromFile}\0${importer.toFile}`;
+		const existing = seen.get(key);
+		if (!existing || existing.typeOnly && !importer.typeOnly) seen.set(key, importer);
+	}
+	return [...seen.values()].sort((a, b) => a.fromFile.localeCompare(b.fromFile));
+}
+function importerLayers(importers) {
+	const counts = /* @__PURE__ */ new Map();
+	for (const importer of importers) {
+		const layer = importer.fromLayer ?? "?";
+		counts.set(layer, (counts.get(layer) ?? 0) + 1);
+	}
+	return [...counts.entries()].map(([layer, count]) => ({
+		layer,
+		count
+	})).sort((a, b) => a.layer.localeCompare(b.layer));
+}
+function extraFileModules(rootDir, modulesDir, known, allowSingleFile) {
+	if (allowSingleFile) return [];
+	const dir = path.join(rootDir, modulesDir);
+	if (!isDirectory$1(dir)) return [];
+	return fs.readdirSync(dir).sort().flatMap((name) => {
+		const ownerRoot = `${modulesDir}/${name}`;
+		if (known.has(ownerRoot) || !isSourceFile(name)) return [];
+		if (!isFile(path.join(dir, name))) return [];
+		return [{
+			name: path.posix.parse(name).name,
+			path: ownerRoot,
+			kind: "single-file",
+			entry: name,
+			transit: false,
+			submodules: [],
+			hasPages: false,
+			hasPublicEntry: true,
+			files: 1,
+			imports: [],
+			importedBy: {
+				count: 0,
+				deep: 0,
+				layers: []
+			}
+		}];
+	});
+}
+function briefModule(module, analyzed, inventory, options, extra) {
+	const rootDir = path.resolve(options.rootDir);
+	const publicEntries = options.publicEntries ?? [];
+	const transitTop = (options.transitModules ?? []).includes(module.names[0] ?? module.moduleName);
+	const importers = uniqueImporters(analyzed?.importedBy ?? []);
+	const importedBy = {
+		count: importers.length,
+		deep: importers.filter((item) => !item.viaPublicApi).length,
+		layers: importerLayers(importers)
+	};
+	if (extra.module) importedBy.files = importers;
+	return {
+		name: analyzed?.name ?? module.names.join("/") ?? module.moduleName,
+		path: module.ownerRoot,
+		kind: module.kind,
+		entry: entryName(module, rootDir, publicEntries),
+		transit: module.kind === "transit-submodule" || module.depth === 0 && transitTop,
+		submodules: submoduleNames(module.ownerRoot, inventory),
+		hasPages: isDirectory$1(path.join(rootDir, module.ownerRoot, "pages")),
+		hasPublicEntry: module.hasPublicEntry,
+		files: module.files.length,
+		imports: analyzed?.imports ?? [],
+		importedBy
+	};
+}
+function briefRoot(options, config, extra) {
+	const rootDir = path.resolve(options.rootDir);
+	const srcRoot = toPosix(options.srcRoot);
+	const report = analyzeRoot(options, extra);
+	const inventory = getInventory(options);
+	const resolved = getLayers(srcRoot, options.layerDirs, options.layers);
+	const layers = Object.keys(config.layers).map((name) => {
+		const found = resolved.find((layer) => layer.name === name);
+		const dir = found?.dir ?? path.posix.join(srcRoot, name);
+		return {
+			name,
+			role: found?.role ?? config.layers[name]?.role ?? null,
+			dir,
+			exists: isDirectory$1(path.join(rootDir, dir)),
+			imports: [...found?.imports ?? config.layers[name]?.imports ?? []]
+		};
+	});
+	const analyzedByPath = new Map(report.modules.map((module) => [module.path, module]));
+	const known = new Set(inventory.modules.map((module) => module.ownerRoot));
+	const modulesLayer = layers.find((layer) => layer.role === "modules");
+	const fromInventory = inventory.modules.filter((module) => !extra.module || analyzedByPath.has(module.ownerRoot)).map((module) => briefModule(module, analyzedByPath.get(module.ownerRoot), inventory.modules, options, extra));
+	const extras = modulesLayer ? extraFileModules(rootDir, modulesLayer.dir, known, options.singleFileModules ?? false).filter((module) => !extra.module || module.name === extra.module || module.path.endsWith(`/${extra.module}`)) : [];
+	return {
+		root: srcRoot,
+		exists: isDirectory$1(path.join(rootDir, srcRoot)),
+		aliasPrefix: config.aliasPrefix,
+		aliasRoot: config.aliasRoot,
+		layers,
+		modules: [...fromInventory, ...extras].sort((a, b) => a.path.localeCompare(b.path)),
+		moduleEdges: report.moduleEdges,
+		moduleCycles: report.moduleCycles,
+		fileCycles: report.fileCycles,
+		layerEdges: report.layerEdges,
+		uncovered: listUncovered(rootDir, srcRoot, layers),
+		flags: {
+			modulePages: config.modulePages,
+			singleFileModules: config.singleFileModules,
+			transitModules: [...config.transitModules]
+		}
+	};
+}
+function summarize(roots) {
+	return {
+		modules: roots.reduce((sum, root) => sum + root.modules.length, 0),
+		moduleEdges: roots.reduce((sum, root) => sum + root.moduleEdges.length, 0),
+		importers: roots.reduce((sum, root) => sum + root.modules.reduce((count, module) => count + module.importedBy.count, 0), 0),
+		deepImports: roots.reduce((sum, root) => sum + root.modules.reduce((count, module) => count + module.importedBy.deep, 0), 0),
+		moduleCycles: roots.reduce((sum, root) => sum + root.moduleCycles.length, 0),
+		fileCycles: roots.reduce((sum, root) => sum + root.fileCycles.length, 0)
+	};
+}
+/** Drift between config, disk and profile. Never lints imports: that is the plugins' job. */
+function collectMapFindings({ roots, profile, configSource }) {
+	const findings = [];
+	const add = (severity, code, message) => findings.push({
+		severity,
+		code,
+		message
+	});
+	if (!profile) add("info", "profile-missing", "no feod.profile.md: skill defaults apply (base modification); run the skill's init flow to lock a profile");
+	if (!configSource) add("info", "config-defaults", "no feod config: built-in defaults are used (srcRoot 'src', layers app/pages/modules/common/global)");
+	for (const root of roots) {
+		if (!root.exists) {
+			add("error", "root-missing", `root '${root.root}' does not exist`);
+			continue;
+		}
+		for (const layer of root.layers) {
+			if (layer.exists) continue;
+			add(layer.role && REQUIRED_ROLES$1.has(layer.role) ? "warn" : "info", "layer-missing", `${root.root}: layer '${layer.name}' has no directory '${layer.dir}'`);
+		}
+		for (const module of root.modules) {
+			if (module.kind === "directory" && !module.entry && !module.transit) add("warn", "module-no-entry", `${module.path}: no public entry (index file)`);
+			if (module.kind === "single-file" && !root.flags.singleFileModules) add("warn", "single-file-module", `${module.path}: single-file module but singleFileModules is off`);
+		}
+		for (const entry of root.uncovered) add("warn", "uncovered", `${root.root}/${entry}: belongs to no layer`);
+	}
+	const listed = profileLayers$1(profile);
+	if (listed && roots[0]) {
+		const actual = roots[0].layers.map((layer) => layer.dir.split("/").pop());
+		const missing = listed.filter((name) => !actual.includes(name));
+		const extra = actual.filter((name) => !listed.includes(name));
+		if (missing.length || extra.length) add("warn", "profile-layers", `profile layers differ from config: ${[missing.length ? `not in config: ${missing.join(", ")}` : "", extra.length ? `not in profile: ${extra.join(", ")}` : ""].filter(Boolean).join("; ")}`);
+	}
+	return findings;
+}
+function commonIndexFinding(rootDir, roots, profile) {
+	const findings = [];
+	for (const root of roots) {
+		const common = root.layers.find((layer) => layer.role === "common");
+		if (!common?.exists) continue;
+		if (!findEntry$1(path.join(rootDir, common.dir), [])) continue;
+		if (profile?.values["common.allowIndex"] === "true") continue;
+		findings.push({
+			severity: "warn",
+			code: "common-index",
+			message: `${root.root}/${common.dir}: index file in common (profile allowIndex is not true)`
+		});
+	}
+	return findings;
+}
+/** Compact project map: layers, module cards with importer counts, edges, cycles, drift. */
+function mapProject(rootDir, options = {}) {
+	const loaded = loadFeodConfig({ rootDir });
+	const configSource = loaded.filepath ? toPosix(path.relative(loaded.rootDir, loaded.filepath)) : null;
+	const configLabel = configSource === "package.json" ? "package.json#feod" : configSource;
+	const profile = readProfile$1(loaded.rootDir);
+	const roots = Object.entries(loaded.config.roots).map(([srcRoot, config]) => briefRoot(graphOptionsFrom(loaded.rootDir, srcRoot, config), config, options));
+	const findings = [...collectMapFindings({
+		roots,
+		profile,
+		configSource: configLabel
+	}), ...commonIndexFinding(loaded.rootDir, roots, profile)];
+	return {
+		rootDir: loaded.rootDir,
+		configSource: configLabel,
+		profile,
+		summary: summarize(roots),
+		roots,
+		findings
+	};
+}
+function formatCycle(cycle) {
+	return cycle.labels.join(" -> ");
+}
+function formatImportedBy(module) {
+	if (!module.importedBy.count) return "importedBy: 0";
+	const layers = module.importedBy.layers.map((item) => `${item.layer} ${item.count}`).join(", ");
+	const deep = module.importedBy.deep ? `, ${module.importedBy.deep} deep` : "";
+	return `importedBy: ${module.importedBy.count} (${layers}${deep})`;
+}
+/** Compact human-readable briefing: structure, counts, edges, findings. */
+function renderMapText(brief) {
+	const out = [`FEOD map: ${brief.rootDir}`, `config:  ${brief.configSource ?? "defaults (no feod config)"}`];
+	if (brief.profile) {
+		const values = Object.entries(brief.profile.values).map(([key, value]) => `${key}=${value}`).join(", ");
+		out.push(`profile: ${brief.profile.path}${values ? ` (${values})` : ""}`);
+	} else out.push("profile: none");
+	const s = brief.summary;
+	out.push(`summary: ${s.modules} modules, ${s.moduleEdges} edges, ${s.importers} importers, ${s.deepImports} deep, ${s.moduleCycles} module cycles, ${s.fileCycles} file cycles`);
+	for (const root of brief.roots) {
+		out.push("", `root ${root.root}  (alias ${root.aliasPrefix} -> ${root.aliasRoot})${root.exists ? "" : "  MISSING"}`);
+		for (const layer of root.layers) {
+			const role = layer.role && layer.role !== layer.name ? ` [${layer.role}]` : "";
+			const imports = layer.imports.length ? `  imports: ${layer.imports.join(", ")}` : "  imports: none";
+			out.push(`  ${layer.exists ? "+" : " "} ${layer.name}${role}  ${layer.dir}/${imports}`);
+		}
+		if (!root.modules.length) out.push("  modules: none");
+		else {
+			out.push(`  modules (${root.modules.length}):`);
+			for (const module of root.modules) {
+				const notes = [
+					module.kind === "single-file" ? "single-file" : module.entry ? module.entry : "NO ENTRY",
+					module.transit ? "transit" : "",
+					module.submodules.length ? `submodules: ${module.submodules.join(", ")}` : "",
+					module.hasPages ? "pages" : "",
+					module.imports.length ? `imports: ${module.imports.join(", ")}` : "",
+					formatImportedBy(module)
+				].filter(Boolean);
+				out.push(`    ${module.name}  ${notes.join("  ")}`);
+				for (const importer of module.importedBy.files ?? []) {
+					const via = importer.viaPublicApi ? "public" : "deep";
+					const layer = importer.fromLayer ?? "?";
+					const fromModule = importer.fromModule ? ` ${importer.fromModule}` : "";
+					out.push(`      <- ${importer.fromFile}  [${layer}${fromModule} ${via}]`);
+				}
+			}
+		}
+		if (root.moduleEdges.length) {
+			out.push("  module edges:");
+			for (const edge of root.moduleEdges) out.push(`    ${edge.fromName} -> ${edge.toName}`);
+		}
+		if (root.layerEdges.length) {
+			out.push("  layer edges:");
+			for (const edge of root.layerEdges) out.push(`    ${edge.from} -> ${edge.to}  ${edge.count}`);
+		}
 		out.push(root.moduleCycles.length ? `  module cycles: ${root.moduleCycles.map(formatCycle).join("; ")}` : "  module cycles: none");
 		out.push(root.fileCycles.length ? `  file cycles: ${root.fileCycles.map(formatCycle).join("; ")}` : "  file cycles: none");
 	}
+	if (brief.findings.length) {
+		const mark = {
+			error: "x",
+			warn: "!",
+			info: "-"
+		};
+		out.push("", "findings:");
+		for (const finding of brief.findings) out.push(`  ${mark[finding.severity]} ${finding.code}: ${finding.message}`);
+	} else out.push("", "findings: none");
 	return `${out.join("\n")}\n`;
 }
 
@@ -10686,13 +11036,13 @@ function collectWorkspaceInfo(rootDir) {
 
 // src/commands/analyze/index.ts
 const ANALYZE_USAGE = "feod analyze [--root <dir>] [--workspaces] [--json] [--module <name>] [--files]   import graph and importers";
-function flags(values) {
+function flags$1(values) {
 	return {
 		module: values.module,
 		files: values.files || void 0
 	};
 }
-function renderWorkspace(workspace) {
+function renderWorkspace$1(workspace) {
 	const out = [`FEOD workspace analyze: ${workspace.rootDir}`];
 	if (!workspace.projects.length) {
 		out.push("", "no FEOD projects found");
@@ -10734,7 +11084,7 @@ function runAnalyze(argv, write = (text) => process.stdout.write(text)) {
 	});
 	try {
 		const rootDir = resolve(values.root ?? process.cwd());
-		const options = flags(values);
+		const options = flags$1(values);
 		if (values.workspaces) {
 			const workspace = collectWorkspaceInfo(rootDir);
 			const payload = {
@@ -10759,7 +11109,7 @@ function runAnalyze(argv, write = (text) => process.stdout.write(text)) {
 					}
 				})
 			};
-			write(values.json ? `${JSON.stringify(payload, null, 2)}\n` : renderWorkspace(payload));
+			write(values.json ? `${JSON.stringify(payload, null, 2)}\n` : renderWorkspace$1(payload));
 			if (!payload.projects.length) return 1;
 			if (payload.projects.some((project) => project.error)) return 2;
 			return 0;
@@ -10816,12 +11166,130 @@ function runInfo(argv, write = (text) => process.stdout.write(text)) {
 	}
 }
 
+// src/commands/map/index.ts
+const MAP_USAGE = "feod map [--root <dir>] [--workspaces] [--json] [--module <name>]   compact project briefing for agents";
+function flags(values) {
+	return { module: values.module };
+}
+function emptySummary() {
+	return {
+		modules: 0,
+		moduleEdges: 0,
+		importers: 0,
+		deepImports: 0,
+		moduleCycles: 0,
+		fileCycles: 0
+	};
+}
+function workspacePayload(rootDir, projects) {
+	return {
+		rootDir,
+		summary: projects.reduce((acc, project) => {
+			const s = project.brief?.summary ?? emptySummary();
+			acc.modules += s.modules;
+			acc.moduleEdges += s.moduleEdges;
+			acc.importers += s.importers;
+			acc.deepImports += s.deepImports;
+			acc.moduleCycles += s.moduleCycles;
+			acc.fileCycles += s.fileCycles;
+			return acc;
+		}, {
+			projects: projects.length,
+			...emptySummary()
+		}),
+		projects
+	};
+}
+function renderWorkspace(workspace) {
+	const out = [`FEOD workspace map: ${workspace.rootDir}`];
+	if (!workspace.projects.length) {
+		out.push("", "no FEOD projects found");
+		return `${out.join("\n")}\n`;
+	}
+	const s = workspace.summary;
+	out.push(`summary: ${s.projects} projects, ${s.modules} modules, ${s.moduleEdges} edges, ${s.importers} importers, ${s.deepImports} deep, ${s.moduleCycles} module cycles, ${s.fileCycles} file cycles`);
+	for (const project of workspace.projects) {
+		out.push("", `${project.path}:`);
+		if (project.error) {
+			out.push("  CONFIG ERROR");
+			out.push(`  ${project.error}`);
+			continue;
+		}
+		const indented = renderMapText(project.brief).trimEnd().split("\n").map((line) => `  ${line}`).join("\n");
+		out.push(indented);
+	}
+	return `${out.join("\n")}\n`;
+}
+function expandWorkspace(rootDir, flag) {
+	return flag || !hasFeodConfig(rootDir) && discoverWorkspaceProjects(rootDir).length > 0;
+}
+/** Wires arguments to @o-feod/analyzer mapProject; returns the process exit code. */
+function runMap(argv, write = (text) => process.stdout.write(text)) {
+	const { values } = parseArgs({
+		args: argv,
+		options: {
+			root: { type: "string" },
+			json: {
+				type: "boolean",
+				default: false
+			},
+			workspaces: {
+				type: "boolean",
+				default: false
+			},
+			module: { type: "string" }
+		},
+		strict: true
+	});
+	try {
+		const rootDir = resolve(values.root ?? process.cwd());
+		const options = flags(values);
+		if (expandWorkspace(rootDir, values.workspaces)) {
+			const workspace = collectWorkspaceInfo(rootDir);
+			const payload = workspacePayload(workspace.rootDir, workspace.projects.map((project) => {
+				if (project.error) return {
+					path: project.path,
+					error: project.error
+				};
+				const projectDir = project.path === "." ? workspace.rootDir : join(workspace.rootDir, project.path);
+				try {
+					return {
+						path: project.path,
+						brief: mapProject(projectDir, options)
+					};
+				} catch (error) {
+					if (error instanceof FeodConfigError) return {
+						path: project.path,
+						error: error.message
+					};
+					throw error;
+				}
+			}));
+			write(values.json ? `${JSON.stringify(payload, null, 2)}\n` : renderWorkspace(payload));
+			if (!payload.projects.length) return 1;
+			if (payload.projects.some((project) => project.error)) return 2;
+			if (payload.projects.some((project) => project.brief?.findings.some((finding) => finding.severity === "error"))) return 1;
+			return 0;
+		}
+		const brief = mapProject(rootDir, options);
+		write(values.json ? `${JSON.stringify(brief, null, 2)}\n` : renderMapText(brief));
+		return brief.findings.some((finding) => finding.severity === "error") ? 1 : 0;
+	} catch (error) {
+		if (error instanceof FeodConfigError) {
+			write(values.json ? `${JSON.stringify({ error: error.message })}\n` : `${error.message}\n`);
+			return 2;
+		}
+		throw error;
+	}
+}
+
 // src/app/feod.ts
 const [command, ...rest] = process.argv.slice(2);
-if (command === "info") process.exitCode = runInfo(rest);
+if (command === "map") process.exitCode = runMap(rest);
+else if (command === "info") process.exitCode = runInfo(rest);
 else if (command === "analyze") process.exitCode = runAnalyze(rest);
 else {
-	process.stderr.write(`usage:\n  ${INFO_USAGE}\n  ${ANALYZE_USAGE}\n`);
+	process.stderr.write(`usage:\n  ${MAP_USAGE}\n  ${INFO_USAGE}\n  ${ANALYZE_USAGE}\n`);
 	process.exitCode = command === void 0 || command === "--help" ? 0 : 64;
 }
 

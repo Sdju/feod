@@ -7,11 +7,13 @@ export {
   analyzeProject,
   analyzeRoot,
   renderAnalyzeText,
+  mapProject,
+  renderMapText,
   buildModuleGraph,
   buildFileGraph,
   buildInventory,
 } from "@o-feod/eslint-structure-plugin";
-export type { AnalyzeOptions, ProjectReport, RootReport } from "@o-feod/analyzer";
+export type { AnalyzeOptions, ProjectReport, RootReport, MapOptions, ProjectBrief } from "@o-feod/analyzer";
 export type { LargeFileRow, LargeFilesMarkdownOptions } from "@o-feod/eslint-structure-plugin";
 export type {
   FeodConfig,

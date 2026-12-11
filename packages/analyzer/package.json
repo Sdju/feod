@@ -1,7 +1,7 @@
 {
   "name": "@o-feod/analyzer",
   "version": "0.1.7",
-  "description": "FEOD architecture graphs, inventory and reports, shared by the linters and the agent skill",
+  "description": "FEOD architecture graphs, inventory, compact project briefings and reports, shared by the linters and the agent skill",
   "license": "MIT",
   "type": "module",
   "main": "dist/index.mjs",

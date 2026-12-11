@@ -2,7 +2,7 @@
 /**
  * Smoke test of the delivered skill as a user receives it: skills/feod is copied into an empty
  * directory (spaces and non-ASCII in the path, no node_modules, no repository around it) and
- * `feod info` is run against a throwaway project. Run after `pnpm run skill:pack`.
+ * `feod info` and `feod map` are run against a throwaway project. Run after `pnpm run skill:pack`.
  */
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -50,6 +50,19 @@ if (parsed) {
 
 mkdirSync(join(project, "src/pages"), { recursive: true });
 writeFileSync(join(project, "src/pages/cart.ts"), 'import { Cart } from "@/modules/Cart";\nexport {}\n');
+const mapped = run(["map", "--json"]);
+let brief;
+try {
+  brief = JSON.parse(mapped.stdout);
+} catch (error) {
+  check("map --json is JSON", false, String(error));
+}
+if (brief) {
+  check("map exits 0", mapped.status === 0, mapped.stderr);
+  const cart = brief.roots?.[0]?.modules?.find(module => module.name === "Cart");
+  check("map counts page importers", cart?.importedBy?.count >= 1, mapped.stdout);
+  check("map omits importer files by default", cart?.importedBy?.files === undefined, mapped.stdout);
+}
 const analyze = run(["analyze", "--json"]);
 let analyzed;
 try {

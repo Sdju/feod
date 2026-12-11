@@ -47,5 +47,20 @@ export type {
   RootReport,
 } from "../modules/Report/index.js";
 
+export { readProfile, profileLayers, PROFILE_FILE } from "../modules/Profile/index.js";
+export type { ProfileInfo } from "../modules/Profile/index.js";
+
+export { mapProject, renderMapText, collectMapFindings } from "../modules/Briefing/index.js";
+export type {
+  BriefSummary,
+  Finding,
+  ImporterLayers,
+  LayerBrief,
+  MapOptions,
+  ModuleBrief,
+  ProjectBrief,
+  RootBrief,
+} from "../modules/Briefing/index.js";
+
 export { createIgnoreMatcher } from "../common/ignore.js";
 export type { IgnorePatterns } from "../common/ignore.js";

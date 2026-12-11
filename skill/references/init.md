@@ -7,9 +7,9 @@ Do not invent rules outside FEOD docs. Do not ask what can be detected or defaul
 
 ## 1. Detect
 
-Run `node "$SKILL_DIR/scripts/feod.mjs" info --json` from the project root: it reports config source,
-roots, layers, modules and drift. For import edges and who uses a module, run
-`node "$SKILL_DIR/scripts/feod.mjs" analyze --json`. Where it is not enough (framework, linter), inspect manually, in this order,
+Run `node "$SKILL_DIR/scripts/feod.mjs" map --json` from the project root: it reports config source,
+roots, layers, modules, importer counts, edges and drift. For one module's importer files, add
+`--module <Name>`. Where it is not enough (framework, linter), inspect manually, in this order,
 and fill the profile from reality:
 
 | Field | Source |

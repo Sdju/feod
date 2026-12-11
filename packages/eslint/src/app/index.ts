@@ -128,7 +128,7 @@ export type {
 } from "../modules/Architecture/index.js";
 export { extractStaticDependencies } from "../modules/Architecture/index.js";
 export type { ExtractedDependency, DependencyKind } from "../modules/Architecture/index.js";
-export { analyzeProject, analyzeRoot, renderAnalyzeText } from "@o-feod/analyzer";
+export { analyzeProject, analyzeRoot, renderAnalyzeText, mapProject, renderMapText } from "@o-feod/analyzer";
 export type {
   AnalyzeOptions,
   FileEdge,
@@ -138,4 +138,6 @@ export type {
   ModuleReport,
   ProjectReport,
   RootReport,
+  MapOptions,
+  ProjectBrief,
 } from "@o-feod/analyzer";
