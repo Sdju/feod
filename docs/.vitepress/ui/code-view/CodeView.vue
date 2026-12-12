@@ -128,15 +128,7 @@
 <script setup lang="ts">
 import { ref, computed, provide, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useStorage } from '@vueuse/core'
-import IconFile from '~icons/lucide/file'
-import IconVue from '~icons/devicon/vuejs'
-import IconTypeScript from '~icons/devicon/typescript'
-import IconJavaScript from '~icons/devicon/javascript'
-import IconHtml from '~icons/devicon/html5'
-import IconCss from '~icons/devicon/css3'
-import IconJson from '~icons/devicon/json'
-import IconMarkdown from '~icons/devicon/markdown'
-import IconImage from '~icons/lucide/image'
+import { getFileIconComponent } from '../file-icon'
 import IconMaximize from '~icons/lucide/maximize-2'
 import IconMinimize from '~icons/lucide/minimize-2'
 import IconFileText from '~icons/lucide/file-text'
@@ -254,29 +246,6 @@ onMounted(() => {
     initializeDefaultFiles()
   })
 })
-
-function getFileIconComponent(fileName: string) {
-  const ext = fileName.split('.').pop()?.toLowerCase()
-  const iconMap: Record<string, any> = {
-    ts: IconTypeScript,
-    tsx: IconTypeScript,
-    js: IconJavaScript,
-    jsx: IconJavaScript,
-    vue: IconVue,
-    css: IconCss,
-    scss: IconCss,
-    sass: IconCss,
-    json: IconJson,
-    md: IconMarkdown,
-    html: IconHtml,
-    svg: IconImage,
-    png: IconImage,
-    jpg: IconImage,
-    jpeg: IconImage,
-    gif: IconImage
-  }
-  return iconMap[ext || ''] || IconFile
-}
 
 function closeFile(fileIndex: number) {
   // Удаляем файл из открытых

@@ -81,11 +81,32 @@ test('documentation status, tutorial variants and shop sources switch and surviv
           if (!(await sidebar.isVisible())) {
             await tree.getByLabel('Показать список файлов').click()
           }
-          const file = sidebar.locator('.file-tree-node__name--selectable:visible').first()
+          const footer = path === 'structure/app' && id === 'svelte'
+          const file = footer
+            ? sidebar.getByText('AppFooter.svelte', { exact: true })
+            : sidebar.locator('.file-tree-node__name--selectable:visible').first()
           const filename = (await file.innerText()).trim()
+          const icon = await file.locator('..').locator('.file-tree-node__icon--type svg').innerHTML()
           await file.click()
           await tree.locator('.code-view__editor pre code:visible').first().waitFor({ timeout: 3000 })
           assert.ok((await tree.locator('.code-view__tab--active').innerText()).includes(filename), path)
+          const tabIcon = tree.locator('.code-view__tab--active .code-view__tab-icon svg')
+          assert.equal(await tabIcon.innerHTML(), icon, filename)
+          if (footer) {
+            assert.ok(!((await tabIcon.getAttribute('class')) ?? '').includes('lucide-file'))
+            const code = await tree.locator('.code-view__editor pre code:visible').innerText()
+            assert.match(code, /<footer[^>]*>\s*\n +<p>/)
+          }
+        }
+        if (path === 'structure/app' && id === 'svelte') {
+          const scroll = await sources.first().locator('.line-numbers-mode').evaluate(block => {
+            const pre = block.querySelector('pre')
+            const numbers = block.querySelector('.line-numbers-wrapper')
+            block.scrollTop = 100
+            return [block.scrollTop, getComputedStyle(pre).overflowY,
+              Math.round(numbers.getBoundingClientRect().top - pre.getBoundingClientRect().top)]
+          })
+          assert.deepEqual(scroll, [100, 'visible', 0])
         }
         const files = await sources.evaluateAll(nodes => nodes.map(node => ({
           id: node.dataset.example,

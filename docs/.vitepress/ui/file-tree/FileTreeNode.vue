@@ -116,14 +116,7 @@
 <script setup lang="ts">
 import { ref, computed, useSlots, inject, provide } from 'vue'
 import IconFolder from '~icons/lucide/folder'
-import IconFile from '~icons/lucide/file'
-import IconVue from '~icons/devicon/vuejs'
-import IconTypeScript from '~icons/devicon/typescript'
-import IconJavaScript from '~icons/devicon/javascript'
-import IconHtml from '~icons/devicon/html5'
-import IconCss from '~icons/devicon/css3'
-import IconJson from '~icons/devicon/json'
-import IconMarkdown from '~icons/devicon/markdown'
+import { getFileIconComponent } from '../file-icon'
 import FileTreeNode from './FileTreeNode.vue'
 import { injectTooltip } from '../tooltip'
 import { fileTreeDepthKey } from './keys'
@@ -190,41 +183,9 @@ const isFolder = computed(() => {
   return props.type === 'folder' || props.type === 'both' || hasSlot.value
 })
 
-const fileExtension = computed(() => {
-  const name = props.name.toLowerCase()
-  if (name.endsWith('.d.ts')) return 'd.ts'
-  const parts = name.split('.')
-  return parts.length > 1 ? parts.pop() || '' : ''
-})
-
-const typeIconComponent = computed(() => {
-  if (isFolder.value) return IconFolder
-
-  switch (fileExtension.value) {
-    case 'vue':
-      return IconVue
-    case 'ts':
-    case 'tsx':
-    case 'd.ts':
-      return IconTypeScript
-    case 'js':
-    case 'jsx':
-      return IconJavaScript
-    case 'html':
-      return IconHtml
-    case 'css':
-    case 'scss':
-    case 'sass':
-      return IconCss
-    case 'json':
-      return IconJson
-    case 'md':
-    case 'mdx':
-      return IconMarkdown
-    default:
-      return IconFile
-  }
-})
+const typeIconComponent = computed(() =>
+  isFolder.value ? IconFolder : getFileIconComponent(props.name)
+)
 
 const link = computed(() => {
   return props.link

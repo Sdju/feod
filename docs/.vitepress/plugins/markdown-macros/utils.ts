@@ -4,12 +4,12 @@ import type { DirMeta, EntryMeta } from './types'
 
 const LANGUAGE_MAP: Record<string, string> = {
   ts: 'typescript',
-  tsx: 'typescript',
+  tsx: 'tsx',
   js: 'javascript',
-  jsx: 'javascript',
+  jsx: 'jsx',
   vue: 'vue',
   css: 'css',
-  scss: 'css',
+  scss: 'scss',
   html: 'html',
   json: 'json',
   md: 'markdown',

@@ -107,8 +107,14 @@
   display: block;
 }
 
-.shop-source pre {
+.vp-doc .shop-source > div[class*="language-"] {
   max-height: 26rem;
+  overflow: auto;
+}
+
+/* Keep line numbers and source in the same scroll container. */
+.vp-doc .shop-source > div[class*="language-"] pre {
+  overflow: visible;
 }
 
 .marketing-layout {

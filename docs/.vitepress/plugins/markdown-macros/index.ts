@@ -1,5 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { format } from 'prettier'
+import * as svelte from 'prettier-plugin-svelte'
 import type { Plugin } from 'vite'
 import { FRAMEWORKS } from '../../frameworks'
 import { renderShop } from './shop'
@@ -88,26 +90,56 @@ function expandMacro(
   }
 }
 
-function expandMacros(src: string, currentFile: string, srcDir: string): MacroExpandResult {
+const parsers: Record<string, string> = {
+  ts: 'typescript',
+  tsx: 'typescript',
+  js: 'babel',
+  jsx: 'babel',
+  html: 'angular',
+  vue: 'vue',
+  svelte: 'svelte',
+  css: 'css',
+  scss: 'scss',
+  json: 'json',
+}
+
+// Format before highlighting. Leave annotated examples alone: their notes use source line numbers.
+async function formatExamples(markdown: string) {
+  const fences = /^```(\w+)\r?\n([\s\S]*?)^```$/gm
+  const blocks = await Promise.all(Array.from(markdown.matchAll(fences), async ([block, language, code]) => {
+    if (!Object.hasOwn(parsers, language)) return block
+    const formatted = await format(code, {
+      parser: parsers[language],
+      plugins: language === 'svelte' ? [svelte] : [],
+      printWidth: 80,
+      singleQuote: true,
+      semi: false,
+      htmlWhitespaceSensitivity: 'ignore',
+    })
+    return '```' + language + '\n' + formatted + '```'
+  }))
+  let index = 0
+  return markdown.replace(fences, () => blocks[index++])
+}
+
+async function expandMacros(src: string, currentFile: string, srcDir: string): Promise<MacroExpandResult> {
   const watchFiles = new Set<string>()
-
-  const content = src.replace(MACRO_RE, (_match, explicitMode: string | undefined, includePath: string, queryMode: string | undefined) => {
+  const blocks = await Promise.all(Array.from(src.matchAll(MACRO_RE), async ([match, explicitMode, includePath, queryMode]) => {
     const mode = getMacroMode(explicitMode, queryMode)
-
-    if (!mode) {
-      return _match
-    }
+    if (!mode) return match
 
     const result = expandMacro(mode, includePath, currentFile, srcDir)
-    for (const file of result.watchFiles) {
-      watchFiles.add(file)
+    for (const file of result.watchFiles) watchFiles.add(file)
+
+    if (mode === 'shop' || mode === 'variants' || mode === 'components') {
+      return formatExamples(result.content)
     }
-
     return result.content
-  })
+  }))
 
+  let index = 0
   return {
-    content,
+    content: src.replace(MACRO_RE, () => blocks[index++]),
     watchFiles: [...watchFiles],
   }
 }
@@ -117,10 +149,10 @@ export function feodMarkdownMacros(srcDir: string): Plugin {
     name: 'feod-markdown-macros',
     enforce: 'pre',
     transform: {
-      handler(code, id) {
+      async handler(code, id) {
         if (!id.endsWith('.md')) return
 
-        const { content, watchFiles } = expandMacros(code, id, srcDir)
+        const { content, watchFiles } = await expandMacros(code, id, srcDir)
         if (content === code) return
 
         for (const file of watchFiles) {
