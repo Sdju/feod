@@ -40,13 +40,12 @@ jobs:
           node-version: '22'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Build workspace dependencies for type checking
+        run: pnpm --filter @o-feod/eslint-structure-plugin... build
       - name: Format, lint and type check (Vite+)
         run: pnpm run check
-      - name: Build the config core, typecheck and test skill-cli, check that skills/feod is up to date
-        run: |
-          pnpm --filter @o-feod/config build
-          pnpm --filter @o-feod/analyzer build
-          pnpm run skill:verify
+      - name: Typecheck and test skill-cli, check that skills/feod is up to date
+        run: pnpm run skill:verify
 
   # The delivered skill promises a bare Node: run the committed skills/feod on the minimum version.
   smoke-min-node:
