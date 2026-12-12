@@ -662,7 +662,7 @@
   position: absolute;
   right: 0;
   top: calc(100% + 8px);
-  width: min(268px, calc(100vw - 88px));
+  width: min(168px, calc(100vw - 88px));
   max-height: calc(100dvh - 120px);
   overflow-y: auto;
   padding: 8px;
@@ -709,40 +709,6 @@
 
 .framework-switcher__label-text {
   flex: 1;
-}
-
-.framework-switcher__status {
-  font-size: 12px;
-  color: var(--feod-text-weak);
-}
-
-.framework-switcher [data-coverage="partial"] {
-  --coverage-color: var(--vp-c-warning-1);
-}
-
-.framework-switcher [data-coverage="preview"] {
-  --coverage-color: var(--vp-c-danger-1);
-}
-
-.framework-switcher [data-coverage]:not([data-coverage="primary"]) .framework-switcher__status {
-  color: var(--coverage-color);
-}
-
-.framework-switcher__button:not([data-coverage="primary"])::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--coverage-color);
-}
-
-.framework-switcher__note {
-  margin: 0;
-  padding: 8px;
-  border-top: 1px solid var(--feod-border);
-  color: var(--feod-text-weak);
-  font-size: 12px;
-  line-height: 1.5;
 }
 
 .framework-switcher__icon--current {

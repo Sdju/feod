@@ -7,7 +7,7 @@ import { serve } from 'vitepress'
 // Use the Chromium installation already used to test FEOD Shop in this workspace.
 const requireShop = createRequire(new URL('../../examples/vue/spa/package.json', import.meta.url))
 const { chromium } = requireShop('@playwright/test')
-const frameworks = ['vue', 'react', 'angular', 'svelte', 'nuxt', 'next', 'sveltekit']
+const frameworks = ['Vue', 'React', 'Angular', 'Svelte', 'Nuxt', 'Next', 'SvelteKit']
 // Counts per selection: shop source files, tutorial blocks (including interactive trees).
 const pages = {
   'base/project-example': [3, 1],
@@ -30,7 +30,7 @@ const routeExamples = {
   svelte: 'new Navigo', nuxt: 'useFetch', next: 'next/navigation', sveltekit: 'PageServerLoad',
 }
 
-test('documentation status, tutorial variants and shop sources switch and survive hydration on desktop and mobile', async t => {
+test('tutorial variants and shop sources switch and survive hydration on desktop and mobile', async t => {
   const root = fileURLToPath(new URL('../', import.meta.url))
   const { server } = await serve({ root, port: 0 })
   t.after(() => server.close())
@@ -50,16 +50,19 @@ test('documentation status, tutorial variants and shop sources switch and surviv
       const sources = page.locator('.shop-source:visible')
       const selected = await page.evaluate(() => localStorage.getItem('feod-framework'))
       assert.equal(await page.locator('[data-example]:visible').first().getAttribute('data-example'), selected ?? 'vue', path)
-      for (const [index, id] of frameworks.entries()) {
+      for (const [index, label] of frameworks.entries()) {
+        const id = label.toLowerCase()
         await page.locator('.framework-switcher__button:visible').click()
         const option = page.locator('.framework-switcher__item:visible').nth(index)
-        const status = id === 'vue' ? 'Основной вариант' : id === 'nuxt' ? 'Частично' : 'В разработке'
-        assert.equal(await option.locator('.framework-switcher__status').innerText(), status)
+        assert.equal(await option.innerText(), label)
         assert.ok(await page.locator('.framework-switcher__menu:visible').evaluate(menu => {
           const rect = menu.getBoundingClientRect()
           return rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
         }), 'Menu outside viewport')
         await option.click()
+        const button = page.locator('.framework-switcher__button:visible')
+        assert.equal(await button.getAttribute('title'), label)
+        assert.equal(await button.getAttribute('aria-label'), `Фреймворк: ${label}`)
         const tutorial = page.locator('.framework-example:visible')
         assert.equal(await tutorial.count(), tutorialCount, path)
         for (const block of await tutorial.all()) {
