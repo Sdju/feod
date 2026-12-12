@@ -41,7 +41,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Build workspace dependencies for type checking
-        run: pnpm --filter @o-feod/eslint-structure-plugin... build
+        run: pnpm --filter @o-feod/oxlint-structure-plugin... build
       - name: Format, lint and type check (Vite+)
         run: pnpm run check
       - name: Typecheck and test skill-cli, check that skills/feod is up to date
