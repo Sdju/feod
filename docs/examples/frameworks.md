@@ -21,13 +21,9 @@
 ## Запуск из checkout
 
 Нужны Node.js 24.15 или новее в линейке 24 и pnpm из корневого `package.json`. Выполняйте команды
-из корня репозитория; имя пакета берите из таблицы:
+из корня репозитория. Выберите фреймворк в шапке, чтобы подставить имя пакета.
 
-```sh
-pnpm install --frozen-lockfile
-pnpm --filter @open-feod/example-next... build
-pnpm --filter @open-feod/example-next dev
-```
+<!-- @include shop: start -->
 
 Суффикс `...` сначала собирает локальные FEOD-плагины. Примеры используют
 `configFromProject` из пакетов `0.1.5` и новее; в `0.1.0` его нет.
@@ -106,15 +102,9 @@ Pages Router. Поэтому страницы FEOD лежат в `src/screens`
 
 ## Проверки
 
-После сборки для выбранного пакета запустите:
+После сборки остановите dev-сервер и выполните проверки из корня репозитория.
 
-```sh
-pnpm --filter @open-feod/example-next lint
-pnpm --filter @open-feod/example-next lint:oxlint
-pnpm --filter @open-feod/example-next test:architecture
-pnpm --filter @open-feod/example-next exec playwright install chromium
-CI=true pnpm --filter @open-feod/example-next test:e2e --project=chromium
-```
+<!-- @include shop: check -->
 
 Одна секция `feod` в `package.json` настраивает строгие правила обоих
 линтеров. `test:architecture` проверяет допустимый публичный импорт

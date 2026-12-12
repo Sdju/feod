@@ -51,6 +51,13 @@ function scanDirectory(dir: string, meta: DirMeta, relativeDir = ''): ScannedNod
       } satisfies ScannedNode
     }
 
+    if (/\.(png|svg|webp|jpg)$/i.test(entry.name)) {
+      return {
+        name: displayName, type: 'file', path: relativePath,
+        order, children: [], meta: { treeOnly: true },
+      } satisfies ScannedNode
+    }
+
     const { content, meta: fileMeta } = readSourceFile(entryPath)
     const fileDisplayPath = toDisplayPath(relativePath)
     const file: ScannedFile = {

@@ -1,29 +1,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { inBrowser } from 'vitepress'
-
-type BaseFramework = 'vue' | 'react' | 'angular' | 'svelte'
-type RuntimeFramework = 'nuxt' | 'next' | 'sveltekit' | null
-type FrameworkId = BaseFramework | 'nuxt' | 'next' | 'sveltekit'
-
-type FrameworkOption = {
-  id: FrameworkId
-  label: string
-  base: BaseFramework
-  runtime: RuntimeFramework
-}
+import { FRAMEWORKS, type FrameworkId } from '../../frameworks'
 
 const STORAGE_KEY = 'feod-framework'
 const DEFAULT_FRAMEWORK: FrameworkId = 'vue'
-
-const FRAMEWORKS: FrameworkOption[] = [
-  { id: 'vue', label: 'Vue', base: 'vue', runtime: null },
-  { id: 'react', label: 'React', base: 'react', runtime: null },
-  { id: 'angular', label: 'Angular', base: 'angular', runtime: null },
-  { id: 'svelte', label: 'Svelte', base: 'svelte', runtime: null },
-  { id: 'nuxt', label: 'Nuxt', base: 'vue', runtime: 'nuxt' },
-  { id: 'next', label: 'Next', base: 'react', runtime: 'next' },
-  { id: 'sveltekit', label: 'SvelteKit', base: 'svelte', runtime: 'sveltekit' },
-]
 
 const FRAMEWORK_IDS = new Set(FRAMEWORKS.map((option) => option.id))
 const framework = ref<FrameworkId>(DEFAULT_FRAMEWORK)
@@ -82,6 +62,7 @@ export const useFramework = () => {
   }
 
   return {
+    selected,
     framework,
     frameworks: FRAMEWORKS,
     base,

@@ -24,12 +24,12 @@ title: no-unknown-files
       <FileTreeNode name="format.ts" type="file" comment="Нет известного слоя; подходящее место — common/format.ts" forbidden />
     </FileTreeNode>
     <FileTreeNode name="components" type="folder">
-      <FileTreeNode name="Button.vue" type="file" comment="Нет известного слоя; общий UI можно разместить в common/ui" forbidden />
+      <FileTreeNode name="buttonStyles.ts" type="file" comment="Нет известного слоя; общие стили кнопки можно разместить в common/ui" forbidden />
     </FileTreeNode>
     <FileTreeNode name="common" type="folder" comment="Известный слой" bold>
       <FileTreeNode name="format.ts" type="file" />
       <FileTreeNode name="ui" type="folder">
-        <FileTreeNode name="Button.vue" type="file" />
+        <FileTreeNode name="buttonStyles.ts" type="file" />
       </FileTreeNode>
     </FileTreeNode>
     <FileTreeNode name="modules" type="folder" comment="Известный слой" bold>

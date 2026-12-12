@@ -472,7 +472,7 @@ Projector), кроме импорта модулем собственного п
 
 ```json
 { "rootDefault": { "extra": { "largeFiles": {
-  "thresholds": { "default": 400, ".vue": 500 },
+  "thresholds": { "default": 400, ".ts": 500 },
   "files": { "src/modules/dock/lib/layout.ts": { "ceiling": 620, "plan": "Вынести расчёт панелей" } }
 } } } }
 ```
@@ -651,12 +651,12 @@ import { configFromProject } from "@o-feod/eslint-structure-plugin";
 export default [
   {
     ...configFromProject(),
-    files: ["src/**/*.{js,ts,tsx,vue}"],
+    files: ["src/**/*.{js,ts,tsx,vue,svelte}"],
   },
 ];
 ```
 
-Парсеры для TypeScript и Vue подключаются отдельно, как в обычном ESLint-проекте.
+Парсеры для TypeScript и однофайловых компонентов подключаются отдельно. Сравните [рабочие конфигурации ESLint](/linting/eslint#vue-sfc).
 В Oxlint функция возвращает его конфигурацию с `jsPlugins`:
 
 ```ts

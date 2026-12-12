@@ -41,7 +41,7 @@ src/modules/User/model.ts — 350 строк, запись не требуетс
 createConfig({
   extra: {
     largeFiles: {
-      thresholds: { default: 400, '.vue': 500 },
+      thresholds: { default: 400, '.ts': 500 },
       files: {
         'src/modules/User/model.ts': {
           ceiling: 620,
@@ -56,7 +56,7 @@ createConfig({
 | Поле `extra.largeFiles` | По умолчанию | Назначение |
 | --- | --- | --- |
 | `thresholds.default` | `400` | Порог для расширений без отдельной настройки |
-| `thresholds['.vue']` и другие расширения | Общий порог | Лимит по последнему расширению |
+| `thresholds['.ts']` и другие расширения | Общий порог | Лимит по последнему расширению |
 | `files` | `{}` | Реестр путей от корня проекта в POSIX-формате |
 | `files[path].ceiling` | Обязательное | Текущее разрешённое число строк |
 | `files[path].plan` | Обязательное | Непустой план разбиения |

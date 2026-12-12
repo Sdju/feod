@@ -71,13 +71,19 @@
 
 ## Структура
 
-<!-- @include: ./_common/structure-tree.md -->
+В магазине общая кнопка отвечает за отображение. Добавление в корзину остаётся в обработчике вызывающего компонента.
 
 ## Примеры сущностей Common
 
-Пример на Vue собирает UI, композаблы, утилиты и типы в одном дереве и наборе файлов.
+<!-- @include shop: layer-common -->
 
-<!-- @include code-view: ./_common/full-example -->
+Для проекта с HTTP API можно добавить `common/types/api.types.ts`.
+
+```ts
+export interface ApiResponse<T> {
+  data: T
+}
+```
 
 Общий тип не знает, какой модуль получает ответ. Потребитель задаёт тип данных:
 
@@ -92,7 +98,9 @@ export type UsersResponse = ApiResponse<User[]>
 
 ### Правильный импорт
 
-<!-- @include: ./_common/import-example.md -->
+<!-- @include variants: ./_common/button -->
+
+Общий вход для всей папки нарушит [no-common-index](/linting/rules/no-common-index).
 
 ### Использование IoC для работы с модулями
 

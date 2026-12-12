@@ -1,9 +1,10 @@
 ```ts
-import { ref, computed } from 'vue'
-
-const count = ref(0)
-function increment() {
-  count.value++
+// Счётчик одного экземпляра
+export class Counter {
+  count = 0
+  increment() {
+    this.count++
+  }
+  get doubled() { return this.count * 2 }
 }
-const doubled = computed(() => count.value * 2)
 ```

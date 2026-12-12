@@ -33,17 +33,11 @@
 
 ## Пример использования
 
-По умолчанию FEOD ищет глобальные объявления в каталоге `global`.
-В примере ниже каталог называется `globals`,
-как и в Vue SPA. Для такого имени задайте `layerDirs.global: "globals"`
-в [конфигурации FEOD](/linting/configuration).
+Для каталога `globals` задайте `layerDirs.global: "globals"` в [конфигурации FEOD](/linting/configuration). Для SvelteKit в магазине используется `lib/globals`. Проверьте, что TypeScript видит файлы объявлений. Декларация описывает тип, само значение задаёт среда запуска.
 
-<!-- @include code-view: ./_global/usage-example -->
+<!-- @include variants: ./_global/types -->
 
-Файл `array.polyfill.ts` требует установленного `core-js`. Подключите его через
-отдельную точку входа сборщика для тех сред, где нужен полифилл.
-При стандартных слоях прямой импорт из `app/entry.ts` нарушает
-[layer-imports](/linting/rules/layer-imports).
+Для полифиллов используйте отдельную точку входа сборщика. При стандартных слоях прямой импорт из App нарушает [layer-imports](/linting/rules/layer-imports).
 
 ## Разница между Global и Common
 

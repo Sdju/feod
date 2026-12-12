@@ -40,7 +40,7 @@
     path="example.ts"
     language="typescript"
     :annotations="[
-      { line: 3, content: 'count хранит исходное состояние; его изменение обновляет doubled.', marker: 'info', position: 'top' },
+      { line: 3, content: 'count хранит текущее значение счётчика.', marker: 'info', position: 'top' },
       { line: 7, content: 'Производное значение вычисляется из count, без отдельного изменяемого состояния.', marker: 'tip', position: 'bottom' }
     ]"
   >
@@ -56,7 +56,7 @@
 
 <AnnotatedCode :annotations="[
   { line: 3, content: 'Единственный источник состояния для счётчика.', marker: 'info' },
-  { line: 7, content: 'computed пересчитывает doubled при изменении count.', marker: 'tip', position: 'bottom' }
+  { line: 7, content: 'Геттер вычисляет doubled при чтении.', marker: 'tip', position: 'bottom' }
 ]">
 
 <!-- @include: ./_code-annotations/annotated-code-example--ts.md -->

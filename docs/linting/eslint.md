@@ -123,38 +123,11 @@ export default [{
 они попадают в приведённые маски. Само расширение `.d.ts` не превращает обычный
 импорт в `import type`.
 
-## Vue SFC
+## Парсер и файлы проекта {#vue-sfc}
 
-Для `.vue` внешним парсером должен быть `vue-eslint-parser`, а парсер TypeScript
-передаётся в его `parserOptions.parser`:
+Посмотрите, какие файлы получает блок FEOD и какие настройки идут перед ним. Для однофайловых компонентов важен внешний парсер, для TypeScript внутри компонента нужен и разбор скрипта. Зависимости конкретного магазина перечислены в соседнем `package.json`.
 
-```sh
-pnpm add -D vue-eslint-parser @typescript-eslint/parser
-```
-
-```js
-// eslint.config.mjs
-import vueParser from 'vue-eslint-parser';
-import tsParser from '@typescript-eslint/parser';
-import { configFromProject } from '@o-feod/eslint-structure-plugin';
-
-export default [{
-  ...configFromProject(),
-  files: ['src/**/*.vue'],
-  languageOptions: {
-    parser: vueParser,
-    parserOptions: {
-      parser: tsParser,
-      ecmaVersion: 'latest',
-      sourceType: 'module',
-    },
-  },
-}];
-```
-
-Это конфигурация для Vue-файлов; для отдельных `.ts` добавьте блок из предыдущего
-примера. FEOD проверяет зависимости в `<script>` и `<script setup>`. Проверки
-шаблонов подключайте через `eslint-plugin-vue`.
+<!-- @include shop: eslint -->
 
 ## Алиасы и резолвер
 

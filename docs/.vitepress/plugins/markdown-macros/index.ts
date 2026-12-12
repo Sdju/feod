@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Plugin } from 'vite'
+import { FRAMEWORKS } from '../../frameworks'
 import { renderShop } from './shop'
 import { renderCodeView } from './code-view'
 import { renderFileTree } from './file-tree'
@@ -8,7 +9,7 @@ import { collectSourceFiles, scanSourceDir } from './scan-dir'
 
 const MACRO_RE = /<!--\s*@include(?:\s+([a-z-]+))?:\s*([^\s?]+)(?:\?([a-z-]+))?\s*-->/g
 
-type MacroMode = 'code-view' | 'file-tree' | 'shop'
+type MacroMode = 'code-view' | 'file-tree' | 'shop' | 'variants' | 'components'
 
 interface MacroExpandResult {
   content: string
@@ -25,7 +26,7 @@ function resolveIncludePath(includePath: string, currentFile: string, srcDir: st
 
 function getMacroMode(explicitMode?: string, queryMode?: string): MacroMode | null {
   const mode = explicitMode ?? queryMode
-  if (mode === 'shop' || mode === 'code-view' || mode === 'file-tree') return mode
+  if (mode === 'components' || mode === 'variants' || mode === 'shop' || mode === 'code-view' || mode === 'file-tree') return mode
   return null
 }
 
@@ -37,6 +38,22 @@ function expandMacro(
 ): MacroExpandResult {
   if (mode === 'shop') return renderShop(includePath, srcDir)
   const resolvedPath = resolveIncludePath(includePath, currentFile, srcDir)
+
+  if (mode === 'variants' || mode === 'components') {
+    // Each tutorial has a real file for every selection. Missing variants fail the build.
+    const watchFiles = FRAMEWORKS.map(({ id, base }) =>
+      path.join(resolvedPath, (mode === 'components' ? base : id) + '.md'))
+    const blocks = FRAMEWORKS.map(({ id, label }, index) => [
+      `<div class="framework-example" data-example="${id}">`,
+      '',
+      `**${label}**`,
+      '',
+      fs.readFileSync(watchFiles[index], 'utf8').trim(),
+      '',
+      '</div>',
+    ])
+    return { content: blocks.map(block => block.join('\n')).join('\n\n'), watchFiles }
+  }
 
   if (!fs.existsSync(resolvedPath)) {
     console.warn(`[feod-markdown-macros] Path not found: ${includePath} (resolved: ${resolvedPath})`)

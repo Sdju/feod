@@ -1,9 +1,9 @@
 ```ts
 // modules/UserManagement/modules/UserProfile/index.ts
-export { default as ProfileForm } from './components/ProfileForm.vue'
+export { validateProfile } from './validation/validateProfile'
 ```
 
 ```ts
 // modules/UserManagement/index.ts
-export { ProfileForm } from './modules/UserProfile'
+export { validateProfile } from './modules/UserProfile'
 ```

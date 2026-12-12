@@ -1,0 +1,34 @@
+**До переноса** экран читает список напрямую из `src/services/todos.ts`.
+
+```ts
+import { fetchTodos } from '@/services/todos'
+```
+
+**После переноса** структура выглядит так.
+
+```text
+src/pages/tasks.tsx
+src/modules/Todos/api.ts
+src/modules/Todos/index.ts
+src/modules/TodoFilters/index.ts
+```
+
+Откройте операции через публичный вход и обновите импорт на странице.
+
+```ts
+// modules/Todos/index.ts
+export { fetchTodos, createTodo, toggleTodo, deleteTodo } from './api'
+export type { Todo } from './api'
+```
+
+```ts
+import { fetchTodos } from '@/modules/Todos'
+```
+
+В дочерних маршрутах layout замените импорт из `@/views/Tasks` и сохраните путь.
+
+```tsx
+import Tasks from '@/pages/tasks'
+
+export const tasksRoute = { path: 'tasks', element: <Tasks /> }
+```

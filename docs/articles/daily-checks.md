@@ -71,7 +71,7 @@ rootDefault: {
 ```js
 extra: {
   largeFiles: {
-    thresholds: { default: 400, ".vue": 500 },
+    thresholds: { default: 400, ".ts": 500 },
     files: {
       "server/modules/agent/jobs.ts": { ceiling: 620, plan: "Вынести хранилище задач" },
     },

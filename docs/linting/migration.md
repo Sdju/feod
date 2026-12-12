@@ -39,7 +39,7 @@ FEOD можно включать частями в одном проекте. В
     </FileTreeNode>
     <FileTreeNode name="legacy" type="folder" comment="Свободная внутренняя структура без FEOD-роли" bold>
       <FileTreeNode name="components" type="folder">
-        <FileTreeNode name="OldProfile.vue" type="file" />
+        <FileTreeNode name="oldProfile.ts" type="file" />
       </FileTreeNode>
       <FileTreeNode name="services" type="folder">
         <FileTreeNode name="profile.ts" type="file" />

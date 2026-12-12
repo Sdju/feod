@@ -91,18 +91,19 @@
   --feod-primary-overlay: rgba(15, 23, 42, 0.08);
 }
 
+.framework-example,
 .shop-source {
   display: none;
   overflow-wrap: anywhere;
 }
 
-[data-shop="vue"] .shop-source[data-example="vue"],
-[data-shop="react"] .shop-source[data-example="react"],
-[data-shop="angular"] .shop-source[data-example="angular"],
-[data-shop="svelte"] .shop-source[data-example="svelte"],
-[data-shop="nuxt"] .shop-source[data-example="nuxt"],
-[data-shop="next"] .shop-source[data-example="next"],
-[data-shop="sveltekit"] .shop-source[data-example="sveltekit"] {
+[data-shop="vue"] [data-example="vue"],
+[data-shop="react"] [data-example="react"],
+[data-shop="angular"] [data-example="angular"],
+[data-shop="svelte"] [data-example="svelte"],
+[data-shop="nuxt"] [data-example="nuxt"],
+[data-shop="next"] [data-example="next"],
+[data-shop="sveltekit"] [data-example="sveltekit"] {
   display: block;
 }
 
@@ -655,7 +656,9 @@
   position: absolute;
   right: 0;
   top: calc(100% + 8px);
-  min-width: 170px;
+  width: min(268px, calc(100vw - 88px));
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
   padding: 8px;
   border-radius: 14px;
   background: var(--feod-surface);
@@ -700,6 +703,40 @@
 
 .framework-switcher__label-text {
   flex: 1;
+}
+
+.framework-switcher__status {
+  font-size: 12px;
+  color: var(--feod-text-weak);
+}
+
+.framework-switcher [data-coverage="partial"] {
+  --coverage-color: var(--vp-c-warning-1);
+}
+
+.framework-switcher [data-coverage="preview"] {
+  --coverage-color: var(--vp-c-danger-1);
+}
+
+.framework-switcher [data-coverage]:not([data-coverage="primary"]) .framework-switcher__status {
+  color: var(--coverage-color);
+}
+
+.framework-switcher__button:not([data-coverage="primary"])::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--coverage-color);
+}
+
+.framework-switcher__note {
+  margin: 0;
+  padding: 8px;
+  border-top: 1px solid var(--feod-border);
+  color: var(--feod-text-weak);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .framework-switcher__icon--current {

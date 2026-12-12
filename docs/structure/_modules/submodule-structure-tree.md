@@ -3,8 +3,8 @@
     <FileTreeNode name="UserManagement" type="folder">
       <FileTreeNode name="modules" type="folder" bold fractal comment="подмодули">
         <FileTreeNode name="UserProfile" type="folder">
-          <FileTreeNode name="components" type="folder">
-            <FileTreeNode name="ProfileForm.vue" type="file" />
+          <FileTreeNode name="validation" type="folder">
+            <FileTreeNode name="validateProfile.ts" type="file" />
           </FileTreeNode>
           <FileTreeNode name="index.ts" type="file" />
         </FileTreeNode>

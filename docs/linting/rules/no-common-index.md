@@ -26,7 +26,7 @@ title: no-common-index
     <FileTreeNode name="format.ts" type="file" comment="Импортируйте утилиту напрямую" />
     <FileTreeNode name="index.ts" type="file" comment="Запрещён независимо от содержимого" forbidden />
     <FileTreeNode name="ui" type="folder">
-      <FileTreeNode name="Button.vue" type="file" />
+      <FileTreeNode name="buttonStyles.ts" type="file" />
       <FileTreeNode name="index.ts" type="file" comment="Запрет распространяется и на вложенные группы" forbidden />
     </FileTreeNode>
   </FileTreeNode>

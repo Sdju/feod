@@ -8,12 +8,29 @@ import { serve } from 'vitepress'
 const requireShop = createRequire(new URL('../../examples/vue/spa/package.json', import.meta.url))
 const { chromium } = requireShop('@playwright/test')
 const frameworks = ['vue', 'react', 'angular', 'svelte', 'nuxt', 'next', 'sveltekit']
-const pages = [
-  'base/project-example', 'base/introduction',
-  'structure/app', 'structure/pages', 'structure/modules', 'structure/common', 'structure/global',
-]
+// Counts per selection: shop source files, tutorial blocks (including interactive trees).
+const pages = {
+  'base/project-example': [3, 1],
+  'base/introduction': [1, 1],
+  'base/extensions': [0, 1],
+  'structure/app': [2, 2],
+  'structure/pages': [1, 5],
+  'structure/modules': [2, 1],
+  'structure/common': [1, 2],
+  'structure/global': [1, 1],
+  'examples/basic-module': [0, 2],
+  'examples/migration': [0, 1],
+  'linting/eslint': [1, 0],
+  'examples/frameworks': [0, 2],
+  'articles/module-links': [1, 0],
+}
 
-test('shop sources switch and survive hydration on desktop and mobile', async t => {
+const routeExamples = {
+  vue: 'RouteRecordRaw', react: 'useParams', angular: 'loadComponent',
+  svelte: 'new Navigo', nuxt: 'useFetch', next: 'next/navigation', sveltekit: 'PageServerLoad',
+}
+
+test('documentation status, tutorial variants and shop sources switch and survive hydration on desktop and mobile', async t => {
   const root = fileURLToPath(new URL('../', import.meta.url))
   const { server } = await serve({ root, port: 0 })
   t.after(() => server.close())
@@ -28,19 +45,53 @@ test('shop sources switch and survive hydration on desktop and mobile', async t 
 
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 })
-    for (const path of pages) {
+    for (const [path, [sourceCount, tutorialCount]] of Object.entries(pages)) {
       await page.goto(`http://127.0.0.1:${server.address().port}/${path}.html`, { waitUntil: 'networkidle' })
       const sources = page.locator('.shop-source:visible')
       const selected = await page.evaluate(() => localStorage.getItem('feod-framework'))
-      assert.equal(await sources.first().getAttribute('data-example'), selected ?? 'vue', path)
+      assert.equal(await page.locator('[data-example]:visible').first().getAttribute('data-example'), selected ?? 'vue', path)
       for (const [index, id] of frameworks.entries()) {
         await page.locator('.framework-switcher__button:visible').click()
-        await page.locator('.framework-switcher__item:visible').nth(index).click()
+        const option = page.locator('.framework-switcher__item:visible').nth(index)
+        const status = id === 'vue' ? 'Основной вариант' : id === 'nuxt' ? 'Частично' : 'В разработке'
+        assert.equal(await option.locator('.framework-switcher__status').innerText(), status)
+        assert.ok(await page.locator('.framework-switcher__menu:visible').evaluate(menu => {
+          const rect = menu.getBoundingClientRect()
+          return rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
+        }), 'Menu outside viewport')
+        await option.click()
+        const tutorial = page.locator('.framework-example:visible')
+        assert.equal(await tutorial.count(), tutorialCount, path)
+        for (const block of await tutorial.all()) {
+          assert.equal(await block.getAttribute('data-example'), id, path)
+          assert.ok(await block.locator('pre code, .file-tree').count(), path)
+        }
+        if (path === 'structure/pages') {
+          assert.ok((await tutorial.first().locator('pre code').innerText()).includes(routeExamples[id]), id)
+        }
+        if (path === 'base/introduction') {
+          assert.ok((await tutorial.locator('.file-tree').innerText()).includes('Cart'), id)
+        }
+        if (path === 'examples/basic-module') {
+          assert.ok((await tutorial.first().innerText()).includes('userApi.create'), id)
+        }
+        const tree = tutorial.locator('.code-view:visible')
+        if (await tree.count()) {
+          const sidebar = tree.locator('.code-view__sidebar')
+          if (!(await sidebar.isVisible())) {
+            await tree.getByLabel('Показать список файлов').click()
+          }
+          const file = sidebar.locator('.file-tree-node__name--selectable:visible').first()
+          const filename = (await file.innerText()).trim()
+          await file.click()
+          await tree.locator('.code-view__editor pre code:visible').first().waitFor({ timeout: 3000 })
+          assert.ok((await tree.locator('.code-view__tab--active').innerText()).includes(filename), path)
+        }
         const files = await sources.evaluateAll(nodes => nodes.map(node => ({
           id: node.dataset.example,
           code: node.querySelector('pre code')?.textContent.trim(),
         })))
-        assert.equal(files.length, path === 'base/project-example' ? 3 : 1, path)
+        assert.equal(files.length, sourceCount, path)
         assert.ok(files.every(file => file.id === id && file.code), `${path} / ${id}`)
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path)
       }

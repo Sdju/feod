@@ -60,13 +60,70 @@ Product передаёт корзине данные товара через п�
 Подтверждение должно показать последнее сохранённое имя. При полной перезагрузке
 данные магазина сбрасываются.
 
-## Ещё один пример на Vue
+## Задачи и фильтры {#todo}
 
-В учебном списке задач одна страница объединяет два независимых модуля,
-Todos и TodoFilters. Фильтрация не требует взаимных импортов. Здесь нужен Vue 3,
-Vue Router, алиас `@` для `src/` и сервер с методами `GET /api/todos`,
-`POST /api/todos`, `PATCH /api/todos/:id`, `DELETE /api/todos/:id`.
-Первые три возвращают данные задач в JSON. Числовые префиксы файлов задают
-порядок отображения в документации.
+На странице `/tasks` пользователь создаёт задачи, меняет их статус, удаляет и скрывает выполненные. Todos работает с сервером. TodoFilters получает список и условие отбора. Страница связывает два модуля через их публичные входы.
 
-<!-- @include code-view: ./_project-exmaple/full-example -->
+### Операции над задачами
+
+Сервер возвращает JSON для чтения, создания и изменения. Для удаления достаточно успешного статуса. Поместите реализацию в `modules/Todos/api.ts`.
+
+```ts
+export interface Todo {
+  id: string
+  title: string
+  completed: boolean
+}
+
+async function request(path: string, method: string, body?: object) {
+  const response = await fetch('/api/todos' + path, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response
+}
+
+export async function fetchTodos(): Promise<Todo[]> {
+  return (await request('', 'GET')).json()
+}
+
+export async function createTodo(title: string): Promise<Todo> {
+  return (await request('', 'POST', { title })).json()
+}
+
+export async function toggleTodo(todo: Todo): Promise<Todo> {
+  const path = '/' + encodeURIComponent(todo.id)
+  return (await request(path, 'PATCH', { completed: !todo.completed })).json()
+}
+
+export async function deleteTodo(id: string) {
+  await request('/' + encodeURIComponent(id), 'DELETE')
+}
+```
+
+```ts
+// modules/Todos/index.ts
+export { fetchTodos, createTodo, toggleTodo, deleteTodo } from './api'
+export type { Todo } from './api'
+```
+
+### Фильтр
+
+Минимальный контракт фильтра сохраняет тип элементов. Он не требует импорта Todos.
+
+```ts
+// modules/TodoFilters/index.ts
+export function visible<T extends { completed: boolean }>(items: T[], openOnly: boolean) {
+  return openOnly ? items.filter(item => !item.completed) : items
+}
+```
+
+### Страница задач
+
+После изменения перечитываем список. Пока запрос выполняется, повторная отправка заблокирована. Если связь оборвалась, сначала обновите список, чтобы проверить, успел ли сервер записать изменение.
+
+<!-- @include variants: ./_tasks -->
+
+Регистрацию `/tasks` и замену старых импортов показывает [миграция](/examples/migration#пример-полной-миграции). Для проверки включите фильтр, завершите задачу и отключите фильтр. Строка должна вернуться с новым статусом.

@@ -11,7 +11,7 @@
       <FileTreeNode name="electron-app" type="both" comment="основа для приложения на Electron" />
     </FileTreeNode>
     <FileTreeNode name="pages" type="folder" comment="общие переиспользуемые страницы" link="/structure/pages">
-      <FileTreeNode name="PageName.tsx" type="file" variant multiple comment="общие переиспользуемые страницы" />
+      <FileTreeNode name="PageName" type="file" variant multiple comment="общие переиспользуемые страницы" />
     </FileTreeNode>
     <FileTreeNode name="modules" type="folder" comment="общие переиспользуемые модули" link="/structure/modules">
       <FileTreeNode name="ModuleName" type="folder" variant multiple comment="общий модуль" />

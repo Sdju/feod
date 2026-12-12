@@ -9,7 +9,12 @@ import IconAngular from '~icons/devicon/angular'
 import IconSvelte from '~icons/devicon/svelte'
 import IconChevronDown from '~icons/lucide/chevron-down'
 
-const { frameworks, framework, label, setFramework } = useFramework()
+const { frameworks, framework, selected, label, setFramework } = useFramework()
+const coverageLabels = {
+  primary: 'Основной вариант',
+  partial: 'Частично',
+  preview: 'В разработке',
+} as const
 const isOpen = ref(false)
 const root = ref<HTMLElement | null>(null)
 
@@ -64,8 +69,9 @@ onUnmounted(() => {
       type="button"
       :aria-expanded="isOpen ? 'true' : 'false'"
       aria-haspopup="listbox"
-      :title="`Примеры кода · ${label}`"
-      :aria-label="`Фреймворк: ${label}`"
+      :data-coverage="selected.coverage"
+      :title="`${label} · ${coverageLabels[selected.coverage]}`"
+      :aria-label="`Фреймворк: ${label}. ${coverageLabels[selected.coverage]}`"
       @click="toggleMenu"
     >
       <span class="framework-switcher__icon framework-switcher__icon--current">
@@ -79,6 +85,8 @@ onUnmounted(() => {
       v-show="isOpen"
       class="framework-switcher__menu"
       role="listbox"
+      aria-label="Примеры в документации"
+      aria-describedby="framework-coverage"
     >
       <button
         v-for="option in frameworks"
@@ -88,13 +96,18 @@ onUnmounted(() => {
         role="option"
         :aria-selected="framework === option.id"
         :data-active="framework === option.id"
+        :data-coverage="option.coverage"
         @click="handleSelect(option.id)"
       >
         <span class="framework-switcher__icon">
           <component :is="getIcon(option.id)" />
         </span>
         <span class="framework-switcher__label-text">{{ option.label }}</span>
+        <span class="framework-switcher__status">{{ coverageLabels[option.coverage] }}</span>
       </button>
+      <p id="framework-coverage" role="presentation" class="framework-switcher__note">
+        Выбор меняет код, деревья файлов и команды запуска. Общие примеры TypeScript и сравнения фреймворков видны во всех вариантах.
+      </p>
     </div>
   </div>
 </template>
