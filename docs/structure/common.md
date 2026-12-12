@@ -62,19 +62,20 @@
 - Это мотивирует при необходимости использовать модули
 - Это косвенно вынуждает держать уровень common тонким и не засорять его
 
+## Common в FEOD Shop
+
+Общая кнопка принимает параметры отображения. Решение о том, когда оформить заказ, остаётся в корзине.
+Выберите фреймворк в шапке, чтобы сменить исходный файл.
+
+<!-- @include shop: common -->
+
 ## Структура
 
-<div class="framework-only framework-only--vue framework-inline--svelte framework-inline--angular framework-inline--react">
-
 <!-- @include: ./_common/structure-tree.md -->
-</div>
-
 
 ## Примеры сущностей Common
 
-Единый пример собирает UI, композаблы, утилиты и типы в одном дереве и наборе файлов.
-
-<div class="framework-only framework-only--vue framework-inline--svelte framework-inline--angular framework-inline--react">
+Пример на Vue собирает UI, композаблы, утилиты и типы в одном дереве и наборе файлов.
 
 <!-- @include code-view: ./_common/full-example -->
 
@@ -87,27 +88,17 @@ import type { User } from './user.types'
 export type UsersResponse = ApiResponse<User[]>
 ```
 
-</div>
-
 ## Использование Common в проекте
 
 ### Правильный импорт
 
-<div class="framework-only framework-only--vue framework-inline--svelte framework-inline--angular framework-inline--react">
-
 <!-- @include: ./_common/import-example.md -->
-</div>
-
 
 ### Использование IoC для работы с модулями
 
 Если common сущность нуждается в функциональности из модуля, используйте IoC:
 
-<div class="framework-only framework-only--vue framework-inline--svelte framework-inline--angular framework-inline--react">
-
 <!-- @include: ./_common/ioc-example.md -->
-</div>
-
 
 ## FAQ
 

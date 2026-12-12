@@ -91,34 +91,23 @@
   --feod-primary-overlay: rgba(15, 23, 42, 0.08);
 }
 
-.framework-only {
+.shop-source {
   display: none;
+  overflow-wrap: anywhere;
 }
 
-[data-framework='vue'] .framework-only--vue,
-[data-framework='react'] .framework-only--react,
-[data-framework='angular'] .framework-only--angular,
-[data-framework='svelte'] .framework-only--svelte {
+[data-shop="vue"] .shop-source[data-example="vue"],
+[data-shop="react"] .shop-source[data-example="react"],
+[data-shop="angular"] .shop-source[data-example="angular"],
+[data-shop="svelte"] .shop-source[data-example="svelte"],
+[data-shop="nuxt"] .shop-source[data-example="nuxt"],
+[data-shop="next"] .shop-source[data-example="next"],
+[data-shop="sveltekit"] .shop-source[data-example="sveltekit"] {
   display: block;
 }
 
-[data-framework='vue'] .framework-inline--vue,
-[data-framework='react'] .framework-inline--react,
-[data-framework='angular'] .framework-inline--angular,
-[data-framework='svelte'] .framework-inline--svelte {
-  display: inline;
-}
-
-[data-runtime='nuxt'] .framework-only--nuxt,
-[data-runtime='next'] .framework-only--next,
-[data-runtime='sveltekit'] .framework-only--sveltekit {
-  display: block;
-}
-
-[data-runtime='nuxt'] .framework-inline--nuxt,
-[data-runtime='next'] .framework-inline--next,
-[data-runtime='sveltekit'] .framework-inline--sveltekit {
-  display: inline;
+.shop-source pre {
+  max-height: 26rem;
 }
 
 .marketing-layout {
@@ -711,27 +700,6 @@
 
 .framework-switcher__label-text {
   flex: 1;
-}
-
-.framework-switcher__status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-}
-
-.framework-switcher__status svg {
-  width: 14px;
-  height: 14px;
-}
-
-.framework-switcher__status[data-status='red'] {
-  color: #ef4444;
-}
-
-.framework-switcher__status[data-status='yellow'] {
-  color: #f59e0b;
 }
 
 .framework-switcher__icon--current {

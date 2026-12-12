@@ -83,7 +83,7 @@ src/modules/Cart/index.ts
 | `@/modules/Billing/modules/Invoices` (публичный API подмодуля) | разрешён | `submodule 'Billing/modules/Invoices' is private to its immediate parent` |
 | `@/modules/Billing/modules/Invoices/internal` | `'Cart' can only import public API of 'Billing/modules/Invoices'` | `submodule ... is private to its immediate parent` |
 
-Страница [Modules](/structure/modules#подмодули) говорит, что подмодули не используются вне родителя. Линтер по умолчанию требует этого только для приватных файлов, а публичный API неглубокого подмодуля остаётся доступен соседям. Если нужна строгость, включайте `submodules.visibility: "parent-only"` ([конфигурация](/linting/configuration#приватность-публичного-api-подмодуля)).
+По умолчанию соседи могут обращаться к публичному API [подмодуля первого уровня](/structure/modules#подмодули). Внутренние файлы остаются закрытыми. Если нужна строгость, включайте `submodules.visibility: "parent-only"` ([конфигурация](/linting/configuration#приватность-публичного-api-подмодуля)).
 
 Глубокие подмодули закрыты в обоих режимах. Для `Billing/modules/Invoices/modules/Pdf` правило `no-submodule-of-submodule` разрешает импорт только владельцу, непосредственному родителю и ребёнку. Импорт из `Cart` и даже из `Billing` через уровень `Invoices` получает ошибку:
 

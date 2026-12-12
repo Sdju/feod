@@ -69,6 +69,7 @@ export default defineConfig({
         collapsible: true,
         items: [
           { text: 'Введение', link: '/base/introduction' },
+          { text: 'Первый модуль за 10 минут', link: '/base/quick-start' },
           { text: 'Быстрое введение', link: '/base/briefly' },
           { text: 'На примере проекта', link: '/base/project-example' },
           { text: 'Расширения', link: '/base/extensions' },
@@ -152,6 +153,7 @@ export default defineConfig({
         collapsed: true,
         collapsible: true,
         items: [
+          { text: 'Как выбрать границу модуля', link: '/articles/module-boundaries' },
           { text: 'Связанные модули: как разорвать цикл', link: '/articles/module-links' },
           { text: 'FEOD для бэкенда и BFF', link: '/articles/backend' },
           { text: 'Одно ядро для нескольких приложений', link: '/articles/shared-core' },

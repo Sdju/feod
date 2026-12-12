@@ -1,13 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Plugin } from 'vite'
+import { renderShop } from './shop'
 import { renderCodeView } from './code-view'
 import { renderFileTree } from './file-tree'
 import { collectSourceFiles, scanSourceDir } from './scan-dir'
 
 const MACRO_RE = /<!--\s*@include(?:\s+([a-z-]+))?:\s*([^\s?]+)(?:\?([a-z-]+))?\s*-->/g
 
-type MacroMode = 'code-view' | 'file-tree'
+type MacroMode = 'code-view' | 'file-tree' | 'shop'
 
 interface MacroExpandResult {
   content: string
@@ -24,7 +25,7 @@ function resolveIncludePath(includePath: string, currentFile: string, srcDir: st
 
 function getMacroMode(explicitMode?: string, queryMode?: string): MacroMode | null {
   const mode = explicitMode ?? queryMode
-  if (mode === 'code-view' || mode === 'file-tree') return mode
+  if (mode === 'shop' || mode === 'code-view' || mode === 'file-tree') return mode
   return null
 }
 
@@ -34,6 +35,7 @@ function expandMacro(
   currentFile: string,
   srcDir: string,
 ): MacroExpandResult {
+  if (mode === 'shop') return renderShop(includePath, srcDir)
   const resolvedPath = resolveIncludePath(includePath, currentFile, srcDir)
 
   if (!fs.existsSync(resolvedPath)) {
@@ -115,7 +117,7 @@ export function feodMarkdownMacros(srcDir: string): Plugin {
       },
     },
     handleHotUpdate({ file, server }) {
-      if (!file.endsWith('.feod') && !file.endsWith('_meta.json') && !/\.(ts|vue|js|tsx|jsx|css|html|json)$/.test(file)) {
+      if (!file.endsWith('.feod') && !file.endsWith('_meta.json') && !/\.(ts|vue|svelte|js|tsx|jsx|css|html|json)$/.test(file)) {
         return
       }
 

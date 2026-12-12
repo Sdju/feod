@@ -5,6 +5,7 @@
     class="docs-layout"
     :data-theme="frontmatter.theme"
     :data-framework="base"
+    :data-shop="framework"
     :data-runtime="runtime || undefined"
   >
     <MarketingHeader variant="docs" />
@@ -44,6 +45,7 @@
     class="marketing-layout"
     :data-theme="frontmatter.theme"
     :data-framework="base"
+    :data-shop="framework"
     :data-runtime="runtime || undefined"
   >
     <div v-if="!bannerDismissed" class="feod-banner">
@@ -88,7 +90,7 @@ import { useResizeObserver } from '@vueuse/core'
 const { frontmatter } = useData()
 const slots = useSlots()
 const slotNames = computed(() => Object.keys(slots).filter((name) => name !== 'layout-top'))
-const { base, runtime } = useFramework()
+const { base, runtime, framework } = useFramework()
 const layoutRootRef = ref<HTMLElement | null>(null)
 const bannerInnerRef = ref<HTMLElement | null>(null)
 const bannerDismissed = ref(false)

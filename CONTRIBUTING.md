@@ -60,3 +60,21 @@ pnpm --filter @open-feod/example-react-spa dev
 ## Поведение
 
 Будьте уважительны к другим участникам. Критика идей приветствуется, критика людей нет.
+
+### Примеры в документации
+
+Блоки `<!-- @include shop: pages -->` читают исходники семи магазинов при сборке.
+Сопоставление файлов находится в `docs/.vitepress/plugins/markdown-macros/shop.ts`.
+Для сборки нужен каталог `examples/` из того же checkout. Собирать приложения
+отдельно для этих вставок не требуется.
+
+После установки зависимостей рабочего пространства выполните из корня репозитория
+
+```sh
+pnpm --filter @open-feod/docs build
+pnpm --filter @open-feod/example-vue-spa exec playwright install chromium
+node --test docs/.vitepress/check-examples.mjs
+```
+
+Тест открывает локальную сборку в Chromium, переключает фреймворки на двух
+ширинах экрана и проверяет сохранение выбора, наличие кода и ошибки консоли.

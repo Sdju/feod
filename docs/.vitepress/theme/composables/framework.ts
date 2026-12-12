@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { inBrowser } from 'vitepress'
 
 type BaseFramework = 'vue' | 'react' | 'angular' | 'svelte'
@@ -67,7 +67,7 @@ const initFramework = () => {
 }
 
 export const useFramework = () => {
-  initFramework()
+  onMounted(initFramework)
 
   const selected = computed(() => {
     return FRAMEWORKS.find((option) => option.id === framework.value) ?? FRAMEWORKS[0]

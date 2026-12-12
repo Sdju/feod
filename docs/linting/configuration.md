@@ -623,7 +623,7 @@ export default [config];
 | `cycles.modules` | `false` | Детектировать value-циклы между владельцами модулей |
 | `cycles.types` | `"ignore"` | Учитывать type-only зависимости в модульных циклах при `"include"` |
 | `cycles.files` | `false` | Детектировать value-циклы между исходными файлами слоёв |
-| `modulePages` | `false` | Разрешить страницы внутри модулей |
+| `modulePages` | `false` | Включить специальные ограничения импортов для страниц внутри модулей |
 | `levels` | Пустой список | Настройки правила `visibility-levels` в пресете `strict` |
 
 Имя слоя — `global`. Если каталог называется `globals`, задайте
