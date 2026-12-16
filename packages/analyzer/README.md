@@ -78,6 +78,49 @@ Skill CLI: `feod dag` prints Mermaid by default; use `--format dot|text|json`
 edge endpoints. Workspace mode works like `map`: use `--workspaces` or run in a
 workspace root without its own FEOD config.
 
+## Common coupling
+
+`analyzeCommonCoupling(options)` measures value-import coupling between source
+files in the `common` layer of one root. It returns files with `fanIn`,
+`fanOut`, `degree`, internal `edges` and weakly connected `components` (with
+their edge count and whether they contain a cycle). Isolated files without
+internal common imports are omitted. No linter dependency is needed.
+
+```js
+import { analyzeCommonCoupling } from "@o-feod/analyzer";
+
+const analysis = analyzeCommonCoupling({ rootDir: process.cwd(), srcRoot: "src" });
+```
+
+The ESLint/Oxlint rule `feod-structure/common-coupling` uses this API and
+enforces optional `maxFanIn`, `maxFanOut`, `maxComponentSize` and
+`maxComponentEdges` limits from `extra.commonCoupling`.
+
+## Entity inspection
+
+`inspectEntity(rootDir, query, { depth, direction })` resolves one module name
+or path, or one project-relative source file path, and returns its metadata and
+connections up to the requested depth. Module entities traverse the module-owner
+graph (`ModuleReport.moduleEdges`) and include direct importers from all layers;
+file entities traverse the file-level value-import graph. `direction` is `both`
+by default, `in` or `out`; `depth` defaults to `1`. Each connection carries the
+shortest `depth` and `via` id chain.
+
+```js
+import { inspectEntity, renderEntityText } from "@o-feod/analyzer";
+
+const inspection = inspectEntity(process.cwd(), "Cart", { depth: 2 });
+console.log(renderEntityText(inspection));
+```
+
+Skill CLI:
+
+```sh
+node scripts/feod.mjs entity Cart --depth 2
+node scripts/feod.mjs entity src/common/format.ts --depth 2 --direction both
+node scripts/feod.mjs entity format.ts --direction in --json
+```
+
 ## Lower-level API
 
 `buildInventory`, `buildModuleGraph`, `buildFileGraph`, `listDependencies`,

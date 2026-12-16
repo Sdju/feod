@@ -77,7 +77,7 @@ function resolveOptionsFor(options: GraphOptions): ResolveOptions {
   };
 }
 
-function listLayerSourceFiles(options: GraphOptions): string[] {
+export function listLayerSourceFiles(options: GraphOptions): string[] {
   const rootDir = path.resolve(options.rootDir);
   const srcRoot = toPosix(options.srcRoot);
   const layers = getLayers(srcRoot, options.layerDirs, options.layers);

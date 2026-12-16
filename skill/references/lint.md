@@ -148,7 +148,8 @@ Supported project fields (JSON schema `src/modules/ProjectConfig/feod.schema.jso
 `ignore`, `common.maxDepth`, `transitModules`, `singleFileModules`, `modulePages`,
 `levels`, `globals`, `modules` (including `publicEntries`, `forbiddenNames`,
 `requirePublicEntry`), `inventory.uncovered`, `cycles.modules`, `cycles.files`,
-`imports`, `submodules`, `roots`, `rootDefault`, `dependencies`, `layers`.
+`imports`, `submodules`, `roots`, `rootDefault`, `dependencies`, `layers`,
+`extra.largeFiles`, `extra.commonCoupling`, `extra.confine`.
 `rootDir` and `preset` are helper arguments, not JSON fields. `layerDirs` are
 relative to srcRoot; alias targets are relative to project root. The default
 global directory is `global`; configure `globals` explicitly.
@@ -166,6 +167,7 @@ invent options to express them. Verify rule capabilities before relaxing a polic
 | `consistent-import-paths` | Optional (`imports.paths: "respectful"`): relative paths inside a layer/module, absolute paths between them; safe target-preserving autofix |
 | `no-common-index` | Common barrels/files; import the actual common entity or extract a domain module |
 | `no-common-deep` | Common nesting; `maxDepth` (preset: 1), flatten or extract a module according to project policy |
+| `common-coupling` | Optional (`extra.commonCoupling`): internal fan-in/fan-out and component size/edge limits inside `common`; extract a coupled group into a module |
 | `no-zigzag-imports` | Relative crossings into another module's internals; relative public-entry imports are allowed by the implementation |
 | `no-unknown-files` | Source files outside configured layers; `inventory.uncovered` also reports unvisited disk files |
 | `visibility-levels` | Configured `levels` depth; recommended disables it, strict enables it but an empty levels list imposes no limit |

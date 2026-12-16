@@ -3,6 +3,7 @@ import type { Linter } from "eslint";
 const config = {
   rules: {
     "feod-structure/confine": "off",
+    "feod-structure/common-coupling": "off",
     "feod-structure/large-files": "off",
     "feod-structure/global-files": "off",
     "feod-structure/module-names": "off",

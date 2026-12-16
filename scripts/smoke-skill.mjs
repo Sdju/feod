@@ -79,6 +79,17 @@ if (analyzed) {
     analyze.stdout,
   );
 }
+const entity = run(["entity", "Cart", "--json"]);
+let inspected;
+try {
+  inspected = JSON.parse(entity.stdout);
+} catch (error) {
+  check("entity --json is JSON", false, String(error));
+}
+if (inspected) {
+  check("entity exits 0", entity.status === 0, entity.stderr);
+  check("entity resolves Cart", inspected.entity?.id === "src/modules/Cart", entity.stdout);
+}
 
 const jsProject = join(sandbox, "js project");
 mkdirSync(join(jsProject, "source/modules/Cart"), { recursive: true });

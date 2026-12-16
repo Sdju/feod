@@ -4,6 +4,7 @@ export {
   FeodConfigError,
   largeFilesRows,
   renderLargeFilesMarkdown,
+  analyzeCommonCoupling,
   checkLargeFileBlocks,
   parseVueBlocks,
   analyzeProject,
@@ -16,6 +17,9 @@ export {
   renderDagMermaid,
   renderDagDot,
   renderDagText,
+  EntityQueryError,
+  inspectEntity,
+  renderEntityText,
   buildModuleGraph,
   buildFileGraph,
   buildInventory,
@@ -31,8 +35,24 @@ export type {
   DagOptions,
   ProjectDag,
   RootDag,
+  EntityConnection,
+  EntityDirection,
+  EntityInspection,
+  EntityKind,
+  EntityQueryOptions,
+  EntityRef,
+  EntityRelationKind,
+  ModuleEntityDetails,
 } from "@o-feod/analyzer";
 export type { LargeFileRow, LargeFilesMarkdownOptions, LargeFileBlockFinding } from "@o-feod/eslint-structure-plugin";
+export type {
+  CommonCouplingAnalysis,
+  CommonCouplingComponent,
+  CommonCouplingEdge,
+  CommonCouplingNode,
+  CommonCouplingOptions,
+  CommonCouplingPolicy,
+} from "@o-feod/eslint-structure-plugin";
 export type {
   LargeFileBlock,
   LargeFileCounter,

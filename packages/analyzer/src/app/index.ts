@@ -75,3 +75,25 @@ export type {
 
 export { createIgnoreMatcher } from "../common/ignore.js";
 export type { IgnorePatterns } from "../common/ignore.js";
+
+export { analyzeCommonCoupling, commonCouplingSchema } from "../modules/CommonCoupling/index.js";
+export type {
+  CommonCouplingAnalysis,
+  CommonCouplingComponent,
+  CommonCouplingEdge,
+  CommonCouplingNode,
+  CommonCouplingOptions,
+  CommonCouplingPolicy,
+} from "../modules/CommonCoupling/index.js";
+
+export { EntityQueryError, inspectEntity, renderEntityText } from "../modules/Entity/index.js";
+export type {
+  EntityConnection,
+  EntityDirection,
+  EntityInspection,
+  EntityKind,
+  EntityQueryOptions,
+  EntityRef,
+  EntityRelationKind,
+  ModuleEntityDetails,
+} from "../modules/Entity/index.js";

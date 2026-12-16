@@ -19671,6 +19671,30 @@ var feod_schema_default = {
 				"additionalProperties": false,
 				"description": "Opt-in policies that are not part of FEOD structure.",
 				"properties": {
+					"commonCoupling": {
+						"type": "object",
+						"additionalProperties": false,
+						"minProperties": 1,
+						"description": "Limits internal dependency coupling between files in the common layer.",
+						"properties": {
+							"maxFanIn": {
+								"type": "integer",
+								"minimum": 0
+							},
+							"maxFanOut": {
+								"type": "integer",
+								"minimum": 0
+							},
+							"maxComponentSize": {
+								"type": "integer",
+								"minimum": 1
+							},
+							"maxComponentEdges": {
+								"type": "integer",
+								"minimum": 0
+							}
+						}
+					},
 					"largeFiles": {
 						"type": "object",
 						"additionalProperties": false,
@@ -19919,6 +19943,7 @@ function normalizeRoot(input, srcRoot) {
 				allowTypeImports: entry.allowTypeImports ?? false,
 				...entry.message ? { message: entry.message } : {}
 			})),
+			...input.extra?.commonCoupling ? { commonCoupling: { ...input.extra.commonCoupling } } : {},
 			...input.extra?.largeFiles ? { largeFiles: {
 				thresholds: {
 					default: 400,
@@ -22706,6 +22731,23 @@ function cyclesFromEdges(edges, label = (node) => node) {
 	cycles.sort((a, b) => a.nodes.join("\0").localeCompare(b.nodes.join("\0")));
 	return cycles;
 }
+const fileCache = /* @__PURE__ */ new Map();
+function cacheKey(options) {
+	return JSON.stringify({
+		rootDir: path.resolve(options.rootDir),
+		srcRoot: toPosix(options.srcRoot),
+		layers: options.layers ?? null,
+		layerDirs: options.layerDirs ?? null,
+		ignore: options.ignore ?? null,
+		singleFileModules: options.singleFileModules ?? false,
+		transitModules: options.transitModules ?? [],
+		publicEntries: options.publicEntries ?? [],
+		aliasPrefix: options.aliasPrefix ?? "@",
+		aliasRoot: options.aliasRoot ?? options.srcRoot,
+		layerAliases: options.layerAliases ?? null,
+		typeEdges: options.typeEdges ?? "ignore"
+	});
+}
 function resolveOptionsFor(options) {
 	const srcRoot = toPosix(options.srcRoot);
 	const dirs = getLayerDirs(srcRoot, options.layerDirs, options.layers);
@@ -22809,6 +22851,19 @@ function buildFileGraph(options) {
 		dependencies,
 		cycles: cyclesFromEdges(edges)
 	};
+}
+/** Lazy run-scoped file graph for cycle rules. */
+function getFileGraph(options) {
+	const key = cacheKey(options);
+	const scope = `${path.resolve(options.rootDir)}\0${toPosix(options.srcRoot)}\0file-graph`;
+	const cached = fileCache.get(scope);
+	if (cached?.key === key) return cached.value;
+	const value = buildFileGraph(options);
+	fileCache.set(scope, {
+		key,
+		value
+	});
+	return value;
 }
 function graphOptionsFrom(rootDir, srcRoot, config) {
 	return {
@@ -23489,6 +23544,252 @@ function renderMapText(brief) {
 	} else out.push("", "findings: none");
 	return `${out.join("\n")}\n`;
 }
+var EntityQueryError = class extends Error {
+	constructor(message) {
+		super(`FEOD entity: ${message}`);
+		this.name = "EntityQueryError";
+	}
+};
+function createContext(rootDir, srcRoot, config) {
+	const options = graphOptionsFrom(rootDir, srcRoot, config);
+	const layers = getLayers(srcRoot, config.layerDirs, config.layers);
+	const modulesLayer = layers.find((layer) => layer.role === "modules");
+	const inventory = getInventory(options);
+	const { byFile, names } = indexOwners(inventory, modulesLayer?.dir ?? "");
+	return {
+		rootDir,
+		srcRoot,
+		config,
+		options,
+		layers,
+		inventory,
+		names,
+		byFile,
+		files: listLayerSourceFiles(options)
+	};
+}
+function normalizeQuery(value, rootDir) {
+	const raw = value.trim().replace(/\\/g, "/").replace(/\/+$/, "");
+	if (path.isAbsolute(raw)) {
+		const relative = toPosix(path.relative(rootDir, raw));
+		return relative.startsWith("..") || path.isAbsolute(relative) ? raw.replace(/^\/+/, "") : relative;
+	}
+	return raw.replace(/^\.\//, "");
+}
+function moduleRef(context, ownerRoot) {
+	const layer = context.layers.find((item) => item.role === "modules");
+	return {
+		kind: "module",
+		id: ownerRoot,
+		name: context.names.get(ownerRoot) ?? ownerRoot,
+		path: ownerRoot,
+		root: context.srcRoot,
+		layer: layer?.name ?? null,
+		module: null
+	};
+}
+function fileRef(context, file) {
+	const owner = context.byFile.get(file);
+	const layer = layerForFile(file, context.layers);
+	return {
+		kind: "file",
+		id: file,
+		name: path.posix.basename(file),
+		path: file,
+		root: context.srcRoot,
+		layer: layer?.name ?? null,
+		module: owner ? context.names.get(owner.ownerRoot) ?? null : null
+	};
+}
+function moduleCandidates(contexts, query) {
+	const all = [];
+	for (const context of contexts) for (const module of context.inventory.modules) {
+		const name = context.names.get(module.ownerRoot) ?? module.moduleName;
+		all.push({
+			context,
+			ownerRoot: module.ownerRoot,
+			name
+		});
+	}
+	const exact = all.filter((candidate) => candidate.name === query || candidate.ownerRoot === query || path.posix.basename(candidate.ownerRoot) === query);
+	if (exact.length) return exact;
+	return all.filter((candidate) => candidate.name.endsWith(`/${query}`) || candidate.ownerRoot.endsWith(`/${query}`));
+}
+function fileCandidates(contexts, query) {
+	const all = contexts.flatMap((context) => context.files.map((file) => ({
+		context,
+		file
+	})));
+	const exact = all.filter((candidate) => candidate.file === query);
+	if (exact.length) return exact;
+	return all.filter((candidate) => candidate.file.endsWith(`/${query}`));
+}
+function choose(kind, query, candidates) {
+	if (!candidates.length) throw new EntityQueryError(`no ${kind} matches '${query}'`);
+	if (candidates.length === 1) return candidates[0];
+	throw new EntityQueryError(`ambiguous ${kind} '${query}' matches ${candidates.map((candidate) => candidate.file ? `${candidate.context.srcRoot}:${candidate.file}` : `${candidate.context.srcRoot}:${candidate.ownerRoot ?? candidate.name}`).sort().join(", ")}`);
+}
+function traverse(start, adjacency, maxDepth) {
+	const result = /* @__PURE__ */ new Map();
+	if (maxDepth <= 0) return result;
+	const visited = /* @__PURE__ */ new Set([start]);
+	let frontier = [{
+		id: start,
+		via: [start]
+	}];
+	for (let depth = 1; depth <= maxDepth && frontier.length; depth++) {
+		const next = [];
+		for (const current of frontier) for (const neighbor of [...adjacency.get(current.id) ?? []].sort()) {
+			if (visited.has(neighbor)) continue;
+			visited.add(neighbor);
+			const via = [...current.via, neighbor];
+			result.set(neighbor, {
+				depth,
+				via
+			});
+			next.push({
+				id: neighbor,
+				via
+			});
+		}
+		frontier = next;
+	}
+	return result;
+}
+function reverseEdges(edges) {
+	const reverse = /* @__PURE__ */ new Map();
+	for (const [from, targets] of edges) for (const to of targets) {
+		if (!reverse.has(to)) reverse.set(to, /* @__PURE__ */ new Set());
+		reverse.get(to).add(from);
+	}
+	return reverse;
+}
+function toConnections(visits, relation, ref) {
+	return [...visits.entries()].map(([id, visit]) => ({
+		entity: ref(id),
+		relation,
+		depth: visit.depth,
+		via: visit.via
+	})).sort((a, b) => a.depth - b.depth || a.entity.id.localeCompare(b.entity.id));
+}
+/** Inspect one module or source file, including its transitive connections up to a depth. */
+function inspectEntity(rootDir, query, options = {}) {
+	const depth = options.depth ?? 1;
+	if (!Number.isInteger(depth) || depth < 0) throw new EntityQueryError("depth must be a non-negative integer");
+	const direction = options.direction ?? "both";
+	if (direction !== "in" && direction !== "out" && direction !== "both") throw new EntityQueryError(`unknown direction '${String(direction)}' (expected in, out or both)`);
+	if (!query.trim()) throw new EntityQueryError("query must not be empty");
+	const loaded = loadFeodConfig({ rootDir });
+	const configSourceRelative = loaded.filepath ? toPosix(path.relative(loaded.rootDir, loaded.filepath)) : null;
+	const configSource = configSourceRelative === "package.json" ? "package.json#feod" : configSourceRelative;
+	const contexts = Object.entries(loaded.config.roots).map(([srcRoot, config]) => createContext(loaded.rootDir, srcRoot, config));
+	const normalized = normalizeQuery(query, loaded.rootDir);
+	const modules = moduleCandidates(contexts, normalized);
+	const files = fileCandidates(contexts, normalized);
+	const selectedModule = modules.length ? choose("module", normalized, modules) : null;
+	const selectedFile = !selectedModule && files.length ? choose("file", normalized, files) : null;
+	if (!selectedModule && !selectedFile) throw new EntityQueryError(`no module or source file matches '${normalized}'`);
+	if (selectedModule) {
+		const { context, ownerRoot } = selectedModule;
+		const report = analyzeRoot(context.options);
+		const module = report.modules.find((item) => item.path === ownerRoot);
+		const inventoryModule = context.inventory.modules.find((item) => item.ownerRoot === ownerRoot);
+		const outgoingEdges = /* @__PURE__ */ new Map();
+		const reverseEdgesMap = /* @__PURE__ */ new Map();
+		for (const edge of report.moduleEdges) {
+			if (!outgoingEdges.has(edge.from)) outgoingEdges.set(edge.from, /* @__PURE__ */ new Set());
+			outgoingEdges.get(edge.from).add(edge.to);
+			if (!reverseEdgesMap.has(edge.to)) reverseEdgesMap.set(edge.to, /* @__PURE__ */ new Set());
+			reverseEdgesMap.get(edge.to).add(edge.from);
+		}
+		const ref = (id) => moduleRef(context, id);
+		const outgoing = direction === "in" ? [] : toConnections(traverse(ownerRoot, outgoingEdges, depth), "imports", ref);
+		const incoming = direction === "out" ? [] : toConnections(traverse(ownerRoot, reverseEdgesMap, depth), "importedBy", ref);
+		return {
+			rootDir: loaded.rootDir,
+			configSource,
+			query,
+			depth,
+			direction,
+			entity: ref(ownerRoot),
+			module: {
+				kind: module?.kind ?? inventoryModule?.kind ?? "directory",
+				files: inventoryModule?.files.length ?? 0,
+				hasPublicEntry: module?.hasPublicEntry ?? inventoryModule?.hasPublicEntry ?? false,
+				imports: module?.imports ?? [],
+				importedBy: module?.importedBy ?? []
+			},
+			outgoing,
+			incoming
+		};
+	}
+	const { context, file } = selectedFile;
+	const graph = getFileGraph({
+		...context.options,
+		rootDir: loaded.rootDir,
+		srcRoot: context.srcRoot
+	});
+	const incomingEdges = reverseEdges(graph.edges);
+	const ref = (id) => fileRef(context, id);
+	return {
+		rootDir: loaded.rootDir,
+		configSource,
+		query,
+		depth,
+		direction,
+		entity: ref(file),
+		outgoing: direction === "in" ? [] : toConnections(traverse(file, graph.edges, depth), "imports", ref),
+		incoming: direction === "out" ? [] : toConnections(traverse(file, incomingEdges, depth), "importedBy", ref)
+	};
+}
+function renderConnections(out, connections) {
+	if (!connections.length) {
+		out.push("  none");
+		return;
+	}
+	for (const connection of connections) {
+		const layer = connection.entity.layer ? `  [${connection.entity.layer}]` : "";
+		const owner = connection.entity.module ? `  module ${connection.entity.module}` : "";
+		out.push(`  depth ${connection.depth}: ${connection.entity.kind} ${connection.entity.name}  ${connection.entity.path}${layer}${owner}`);
+		if (connection.depth > 1) {
+			const arrow = connection.relation === "importedBy" ? " <- " : " -> ";
+			out.push(`    via ${connection.via.join(arrow)}`);
+		}
+	}
+}
+/** Human-readable entity inspection. */
+function renderEntityText(inspection) {
+	const { entity } = inspection;
+	const out = [
+		`FEOD entity: ${entity.kind} ${entity.name}`,
+		`path:    ${entity.path}`,
+		`root:    ${entity.root}`,
+		`layer:   ${entity.layer ?? "-"}`
+	];
+	if (entity.module) out.push(`module:  ${entity.module}`);
+	out.push(`depth:   ${inspection.depth}`, `direction: ${inspection.direction}`);
+	if (inspection.module) {
+		out.push(`kind:    ${inspection.module.kind}`, `files:   ${inspection.module.files}`, `entry:   ${inspection.module.hasPublicEntry ? "yes" : "no"}`, `imports: ${inspection.module.imports.length ? inspection.module.imports.join(", ") : "none"}`);
+		if (inspection.module.importedBy.length) {
+			out.push("direct importers:");
+			for (const importer of inspection.module.importedBy) {
+				const via = importKind(importer);
+				const layer = importer.fromLayer ?? "?";
+				const fromModule = importer.fromModule ? ` ${importer.fromModule}` : "";
+				out.push(`  <- ${importer.fromFile}  [${layer}${fromModule} ${via}]`);
+			}
+		} else out.push("direct importers: none");
+	}
+	if (inspection.direction !== "in") {
+		out.push("", "outgoing (imports):");
+		renderConnections(out, inspection.outgoing);
+	}
+	if (inspection.direction !== "out") {
+		out.push("", "incoming (importedBy):");
+		renderConnections(out, inspection.incoming);
+	}
+	return `${out.join("\n")}\n`;
+}
 
 // src/modules/project/scan.ts
 const SOURCE = /\.(?:[cm]?[jt]sx?|vue|svelte)$/;
@@ -24088,6 +24389,73 @@ function runDag(argv, write = (text) => process.stdout.write(text)) {
 	}
 }
 
+// src/commands/entity/index.ts
+const ENTITY_USAGE = "feod entity <module|file> [--root <dir>] [--depth <n>] [--direction in|out|both] [--json]   entity info and connections";
+const DIRECTIONS = [
+	"in",
+	"out",
+	"both"
+];
+/** Wires arguments to @o-feod/analyzer entity inspection; returns the process exit code. */
+function runEntity(argv, write = (text) => process.stdout.write(text)) {
+	const { values, positionals } = parseArgs({
+		args: argv,
+		options: {
+			root: { type: "string" },
+			depth: {
+				type: "string",
+				default: "1"
+			},
+			direction: {
+				type: "string",
+				default: "both"
+			},
+			json: {
+				type: "boolean",
+				default: false
+			}
+		},
+		allowPositionals: true,
+		strict: true
+	});
+	if (positionals.length !== 1) {
+		write("FEOD entity: expected exactly one module or source file query\n");
+		return 64;
+	}
+	if (!/^\d+$/.test(values.depth)) {
+		write(`FEOD entity: depth must be a non-negative integer, got '${values.depth}'\n`);
+		return 64;
+	}
+	const depth = Number(values.depth);
+	if (!Number.isSafeInteger(depth)) {
+		write(`FEOD entity: depth is too large: '${values.depth}'\n`);
+		return 64;
+	}
+	if (!DIRECTIONS.includes(values.direction)) {
+		write(`FEOD entity: unknown direction '${values.direction}' (expected in, out or both)\n`);
+		return 64;
+	}
+	try {
+		const rootDir = resolve(values.root ?? process.cwd());
+		const inspection = inspectEntity(rootDir, positionals[0], {
+			depth,
+			direction: values.direction
+		});
+		write(values.json ? `${JSON.stringify(inspection, null, 2)}\n` : renderEntityText(inspection));
+		return 0;
+	} catch (error) {
+		if (error instanceof FeodConfigError) {
+			write(values.json ? `${JSON.stringify({ error: error.message })}\n` : `${error.message}\n`);
+			return 2;
+		}
+		if (error instanceof EntityQueryError) {
+			write(values.json ? `${JSON.stringify({ error: error.message })}\n` : `${error.message}\n`);
+			return 1;
+		}
+		throw error;
+	}
+}
+
 // src/commands/info/index.ts
 const INFO_USAGE = "feod info [--root <dir>] [--workspaces] [--json]   show the project as FEOD sees it";
 /** Wires arguments to the project module; returns the process exit code. */
@@ -24251,8 +24619,9 @@ if (command === "map") process.exitCode = runMap(rest);
 else if (command === "info") process.exitCode = runInfo(rest);
 else if (command === "analyze") process.exitCode = runAnalyze(rest);
 else if (command === "dag") process.exitCode = runDag(rest);
+else if (command === "entity") process.exitCode = runEntity(rest);
 else {
-	process.stderr.write(`usage:\n  ${MAP_USAGE}\n  ${INFO_USAGE}\n  ${ANALYZE_USAGE}\n  ${DAG_USAGE}\n`);
+	process.stderr.write(`usage:\n  ${MAP_USAGE}\n  ${INFO_USAGE}\n  ${ANALYZE_USAGE}\n  ${DAG_USAGE}\n  ${ENTITY_USAGE}\n`);
 	process.exitCode = command === void 0 || command === "--help" ? 0 : 64;
 }
 

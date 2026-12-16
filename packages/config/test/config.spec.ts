@@ -180,4 +180,30 @@ describe("normalizeFeodConfig", () => {
       /extra\/largeFiles\/count: must be a function/,
     );
   });
+
+  it("normalizes common coupling limits", () => {
+    const normalized = normalizeFeodConfig(
+      { extra: { commonCoupling: { maxFanIn: 2, maxFanOut: 3, maxComponentSize: 4, maxComponentEdges: 5 } } },
+      "inline",
+    );
+    expect(normalized.roots.src!.extra.commonCoupling).toEqual({
+      maxFanIn: 2,
+      maxFanOut: 3,
+      maxComponentSize: 4,
+      maxComponentEdges: 5,
+    });
+  });
+
+  it("rejects empty or invalid common coupling policies", () => {
+    for (const commonCoupling of [
+      {},
+      { maxFanIn: -1 },
+      { maxFanOut: 1.5 },
+      { maxComponentSize: 0 },
+      { maxComponentEdges: -1 },
+      { maxFanIn: 2, unknown: 1 },
+    ]) {
+      expect(() => normalizeFeodConfig({ extra: { commonCoupling } }, "inline")).toThrow(FeodConfigError);
+    }
+  });
 });

@@ -79,6 +79,30 @@ node scripts/feod.mjs dag --format dot
 node scripts/feod.mjs dag --json --module Cart
 ```
 
+## Связанность common
+
+`analyzeCommonCoupling({ rootDir, srcRoot })` считает value-импорты между файлами
+слоя `common`: `fanIn`, `fanOut`, `degree`, внутренние рёбра и слабосвязанные
+компоненты с числом рёбер и признаком цикла. Изолированные файлы без внутренних
+связей в анализ не входят. Правило `common-coupling` использует этот API.
+
+## Запрос сущности
+
+`inspectEntity(rootDir, query, { depth, direction })` находит модуль по имени/пути
+или исходный файл по пути и возвращает метаданные и связи до указанной глубины.
+Для модуля обход идёт по графу модулей (`moduleEdges`) и дополнительно перечисляет
+прямых импортёров из всех слоёв; для файла — по файловому графу value-импортов.
+`direction` — `both` (по умолчанию), `in` или `out`; `depth` по умолчанию `1`.
+Каждая связь содержит кратчайшую `depth` и цепочку `via`. `renderEntityText`
+печатает текстовый вид, а `EntityQueryError` сообщает о ненайденной или
+неоднозначной сущности.
+
+```sh
+node scripts/feod.mjs entity Cart --depth 2
+node scripts/feod.mjs entity src/common/format.ts --depth 2 --direction both
+node scripts/feod.mjs entity format.ts --direction in --json
+```
+
 ## Как читать граф
 
 Анализатор разбирает синтаксис JavaScript и TypeScript, а в Vue и Svelte отдельно

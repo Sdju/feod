@@ -429,6 +429,30 @@
           "additionalProperties": false,
           "description": "Opt-in policies that are not part of FEOD structure.",
           "properties": {
+            "commonCoupling": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "description": "Limits internal dependency coupling between files in the common layer.",
+              "properties": {
+                "maxFanIn": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "maxFanOut": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "maxComponentSize": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "maxComponentEdges": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
             "largeFiles": {
               "type": "object",
               "additionalProperties": false,

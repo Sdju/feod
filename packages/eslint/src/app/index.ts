@@ -4,6 +4,7 @@ import { withRoots } from "../modules/Architecture/index.js";
 
 import { PLUGIN_NAME } from "./constants.js";
 import confine from "../rules/confine.js";
+import commonCoupling from "../rules/common-coupling.js";
 import largeFiles from "../rules/large-files.js";
 import globalFiles from "../rules/global-files.js";
 import moduleNames from "../rules/module-names.js";
@@ -30,6 +31,7 @@ import {
 
 const rules: Record<string, Rule.RuleModule> = {
   confine: withRoots(confine),
+  "common-coupling": withRoots(commonCoupling),
   "large-files": withRoots(largeFiles),
   "global-files": withRoots(globalFiles),
   "module-names": withRoots(moduleNames),
@@ -96,6 +98,15 @@ export {
 } from "../modules/Architecture/index.js";
 export type { ResolveResult, ResolveOptions } from "../modules/Architecture/index.js";
 
+export type { CommonCouplingPolicy } from "@o-feod/analyzer";
+export { analyzeCommonCoupling, commonCouplingSchema } from "@o-feod/analyzer";
+export type {
+  CommonCouplingAnalysis,
+  CommonCouplingComponent,
+  CommonCouplingEdge,
+  CommonCouplingNode,
+  CommonCouplingOptions,
+} from "@o-feod/analyzer";
 export type {
   LargeFileBlock,
   LargeFileCounter,
@@ -144,6 +155,7 @@ export {
   renderDagDot,
   renderDagText,
 } from "@o-feod/analyzer";
+export { EntityQueryError, inspectEntity, renderEntityText } from "@o-feod/analyzer";
 export type {
   AnalyzeOptions,
   FileEdge,
@@ -160,4 +172,12 @@ export type {
   DagOptions,
   ProjectDag,
   RootDag,
+  EntityConnection,
+  EntityDirection,
+  EntityInspection,
+  EntityKind,
+  EntityQueryOptions,
+  EntityRef,
+  EntityRelationKind,
+  ModuleEntityDetails,
 } from "@o-feod/analyzer";

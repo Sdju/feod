@@ -154,6 +154,24 @@ export default { ...config, categories: { correctness: 'off' }, rules: { ...conf
       expect.objectContaining({ code: "feod-structure(no-common-deep)" }),
     ]);
   });
+  it("measures common coupling from extra.commonCoupling", () => {
+    write("feod.config.json", JSON.stringify({ extra: { commonCoupling: { maxFanOut: 1, maxComponentSize: 2 } } }));
+    write("src/common/b.ts", "export const b = 1;");
+    write("src/common/c.ts", "export const c = 1;");
+    const result = lint("src/common/a.ts", 'import { b } from "./b"; import { c } from "./c"; export const a = b + c;');
+    expect(result.error).toBeUndefined();
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(1);
+    const diagnostics = JSON.parse(result.stdout).diagnostics;
+    expect(diagnostics.map((diagnostic: { code: string }) => diagnostic.code)).toEqual([
+      "feod-structure(common-coupling)",
+      "feod-structure(common-coupling)",
+    ]);
+    expect(diagnostics.map((diagnostic: { message: string }) => diagnostic.message)).toEqual([
+      expect.stringContaining("'src/common/a.ts' imports 2 common elements, over maxFanOut=1"),
+      expect.stringContaining("has 3 elements, over maxComponentSize=2"),
+    ]);
+  });
   it("enforces configured visibility depth in strict", () => {
     write(
       "package.json",

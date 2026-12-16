@@ -12,3 +12,12 @@ export {
   type ModuleCycle,
   type ModuleGraph,
 } from "@o-feod/analyzer";
+export { analyzeCommonCoupling, commonCouplingSchema } from "@o-feod/analyzer";
+export type {
+  CommonCouplingAnalysis,
+  CommonCouplingComponent,
+  CommonCouplingEdge,
+  CommonCouplingNode,
+  CommonCouplingOptions,
+  CommonCouplingPolicy,
+} from "@o-feod/analyzer";

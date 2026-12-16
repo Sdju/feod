@@ -8,6 +8,7 @@ import { frontendLayers, type LayerSet } from "../Layers/index.js";
 import {
   DEFAULT_LARGE_FILE_LIMIT,
   confineProblem,
+  type CommonCouplingPolicy,
   type ConfinePolicy,
   type CyclesPolicy,
   type GlobalFilesPolicy,
@@ -26,7 +27,7 @@ import schema from "./feod.schema.json";
 export type FeodRootConfig = {
   globals?: GlobalFilesPolicy;
   /** Opt-in rules outside FEOD structure; off in presets until configured. */
-  extra?: { largeFiles?: LargeFilesPolicy; confine?: ConfinePolicy };
+  extra?: { largeFiles?: LargeFilesPolicy; confine?: ConfinePolicy; commonCoupling?: CommonCouplingPolicy };
   modules?: ModulePolicy;
   inventory?: InventoryPolicy;
   cycles?: CyclesPolicy;
@@ -76,6 +77,7 @@ export type NormalizedRootConfig = Required<
       count?: LargeFileCounter;
       files: Record<string, LargeFileEntry>;
     };
+    commonCoupling?: CommonCouplingPolicy;
     confine: ConfinePolicy;
   };
   globals: Required<GlobalFilesPolicy>;
@@ -229,6 +231,7 @@ function normalizeRoot(input: FeodRootConfig, srcRoot: string): NormalizedRootCo
         allowTypeImports: entry.allowTypeImports ?? false,
         ...(entry.message ? { message: entry.message } : {}),
       })),
+      ...(input.extra?.commonCoupling ? { commonCoupling: { ...input.extra.commonCoupling } } : {}),
       ...(input.extra?.largeFiles
         ? {
             largeFiles: {

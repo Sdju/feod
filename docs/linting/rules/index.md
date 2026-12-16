@@ -18,6 +18,7 @@ title: Каталог правил
 | [consistent-import-paths](./consistent-import-paths) | Relative внутри сущностей, absolute между ними | `off` | `off` |
 | [no-common-index](./no-common-index) | Запрет index-файлов и их импорта в common | `error` | `error` |
 | [no-common-deep](./no-common-deep) | Ограничение глубины каталогов common | `error` | `error` |
+| [common-coupling](./common-coupling) | Ограничение внутренней связанности элементов common | `off` | `off` |
 | [no-zigzag-imports](./no-zigzag-imports) | Относительные импорты внутренних файлов другого модуля | `error` | `error` |
 | [no-unknown-files](./no-unknown-files) | Файлы вне известных слоёв | `error` | `error` |
 | [no-submodule-of-submodule](./no-submodule-of-submodule) | Доступ к глубоким подмодулям только владельцу и непосредственным parent/child | `error` | `error` |
@@ -44,6 +45,7 @@ title: Каталог правил
 | `cycles.modules: true` | `no-module-cycles` | Слой с ролью `modules` |
 | `cycles.files: true` | `no-file-cycles` | — |
 | `imports.paths: "respectful"` | `consistent-import-paths` | — |
+| `extra.commonCoupling` — непустой объект | `common-coupling` | Слой с ролью `common` |
 | `extra.largeFiles` — задан объект | `large-files` | — |
 | `extra.confine` — непустой список | `confine` | — |
 

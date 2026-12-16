@@ -89,6 +89,17 @@ export type LargeFilesPolicy = {
 };
 export const DEFAULT_LARGE_FILE_LIMIT = 400;
 
+export type CommonCouplingPolicy = {
+  /** Max distinct common elements imported by one common element. */
+  maxFanOut?: number;
+  /** Max distinct common elements importing one common element. */
+  maxFanIn?: number;
+  /** Max files in one weakly connected component of the internal common graph. */
+  maxComponentSize?: number;
+  /** Max internal dependency edges in one weakly connected component of common. */
+  maxComponentEdges?: number;
+};
+
 export type ConfineEntry = {
   /** Unique label shown in diagnostics. */
   name: string;

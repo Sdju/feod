@@ -120,6 +120,7 @@ export default defineConfig({
               { text: 'consistent-import-paths', link: '/linting/rules/consistent-import-paths' },
               { text: 'no-common-index', link: '/linting/rules/no-common-index' },
               { text: 'no-common-deep', link: '/linting/rules/no-common-deep' },
+              { text: 'common-coupling', link: '/linting/rules/common-coupling' },
               { text: 'no-zigzag-imports', link: '/linting/rules/no-zigzag-imports' },
               { text: 'no-unknown-files', link: '/linting/rules/no-unknown-files' },
               { text: 'no-submodule-of-submodule', link: '/linting/rules/no-submodule-of-submodule' },

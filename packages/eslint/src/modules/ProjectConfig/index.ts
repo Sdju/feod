@@ -41,6 +41,7 @@ export function createRuleConfig(
   for (const [name, entry] of Object.entries(base.rules)) {
     const optional =
       name === "feod-structure/large-files" ||
+      name === "feod-structure/common-coupling" ||
       name === "feod-structure/confine" ||
       name === "feod-structure/global-files" ||
       name === "feod-structure/module-names" ||
@@ -74,6 +75,16 @@ function optionsForRoot(input: NormalizedRootConfig, srcRoot: string, rootDir: s
       ...common,
       enabled: Boolean(input.extra.largeFiles),
       largeFiles: input.extra.largeFiles ? serializeLargeFilesPolicy(input.extra.largeFiles) : undefined,
+    },
+    "feod-structure/common-coupling": {
+      ...common,
+      ...resolver,
+      enabled: roles.has("common") && Boolean(input.extra.commonCoupling),
+      commonCoupling: input.extra.commonCoupling,
+      layers: input.layers,
+      layerDirs: input.layerDirs,
+      singleFileModules: input.singleFileModules,
+      transitModules: input.transitModules,
     },
     "feod-structure/confine": {
       ...common,

@@ -170,7 +170,7 @@ owner and immediate parent/child relationships. The default `public` preserves
 existing shallow public access. Oxlint uses the same helpers and policy as ESLint;
 transit semantics and the separate strict depth rule are retained.
 
-Optional `extra` rules `large-files` (`extra.largeFiles`) and `confine` (per-root `extra.confine` list of import globs / literal regexes
+Optional `extra` rules `large-files` (`extra.largeFiles`), `common-coupling` (`extra.commonCoupling`: internal fan-in/fan-out and component limits inside `common`) and `confine` (per-root `extra.confine` list of import globs / literal regexes
 allowed only in listed files), `global-files`, `module-names`, `module-entries`, `no-module-cycles`
 and `no-file-cycles` share the ESLint implementation. `.vue` block parsing,
 `largeFiles.blocks` limits and custom line counters are shared as well; the full

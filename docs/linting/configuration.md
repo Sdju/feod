@@ -98,8 +98,8 @@ ESM-конфиг требует Node.js 20.19 или новее, TypeScript — 
 `inventory`, `cycles`, `imports`, `submodules` и `extra` объединяются по полям.
 Массивы заменяются целиком, включая `dependencies`, `ignore`, `levels`,
 `transitModules` и списки внутри политик. Пустой массив сбрасывает унаследованный
-список. `layers` заменяет весь набор; вложенный объект `extra.largeFiles` также
-заменяется целиком. Стандартные aliases (`@modules`, `@pages` и остальные) и `aliasRoot`
+список. `layers` заменяет весь набор; вложенные объекты `extra.largeFiles` и
+`extra.commonCoupling` также заменяются целиком. Стандартные aliases (`@modules`, `@pages` и остальные) и `aliasRoot`
 вычисляются для каждого корня отдельно. Настроенные `layerAliases`, `aliasRoot`
 и шаблоны `ignore` остаются относительными к общему `rootDir`.
 
@@ -461,8 +461,8 @@ Projector), кроме импорта модулем собственного п
 
 ### Реестр больших файлов (`extra.largeFiles`)
 
-`extra` — группа опциональных правил вне ядра FEOD (`large-files`, `confine`): presets
-их не включают, включает конфигурация. `extra.largeFiles` включает
+`extra` — группа опциональных правил вне ядра FEOD (`large-files`,
+`common-coupling`, `confine`): presets их не включают, включает конфигурация. `extra.largeFiles` включает
 правило `large-files`: файл длиннее порога (`thresholds` по расширению, `default`
 по умолчанию 400) нужно либо разбить, либо внести в `files` с `ceiling` и `plan`.
 Потолок только снижается: рост выше потолка, сокращение файла (снизить потолок),
@@ -509,6 +509,35 @@ export default {
 независимые лимиты на каждый блок, `count` — эффективный размер файла для
 `thresholds` и `files`. Полный `.vue` читается с диска, даже когда Oxlint
 передаёт правилу только `<script>`-блок.
+
+### Связанность внутри common (`extra.commonCoupling`)
+
+Правило `common-coupling` выключено в пресетах и включается непустым объектом
+`extra.commonCoupling`. Оно измеряет value-импорты между файлами слоя `common`:
+`maxFanIn` и `maxFanOut` ограничивают число разных внутренних импортёров и
+зависимостей одного элемента, `maxComponentSize` и `maxComponentEdges` —
+размер слабосвязанной компоненты и число рёбер в ней. Достаточно задать хотя бы
+одно поле; остальные лимиты не проверяются. Корневое переопределение заменяет
+объект целиком.
+
+```json
+{
+  "rootDefault": {
+    "extra": {
+      "commonCoupling": {
+        "maxFanIn": 3,
+        "maxFanOut": 3,
+        "maxComponentSize": 4,
+        "maxComponentEdges": 6
+      }
+    }
+  }
+}
+```
+
+`analyzeCommonCoupling({ rootDir, ... })` (экспортируется обоими пакетами)
+возвращает граф, `fanIn`/`fanOut` по файлам и компоненты без порогов.
+Подробности — в [правиле common-coupling](./rules/common-coupling).
 
 ### Ограничение импортов и строк (`extra.confine`)
 

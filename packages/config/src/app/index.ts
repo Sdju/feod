@@ -18,6 +18,7 @@ export { frontendLayers, backendLayers, libraryLayers, cliLayers } from "../modu
 export type { LayerSet, LayerDefinition, LayerRole } from "../modules/Layers/index.js";
 export { DEFAULT_LARGE_FILE_LIMIT, confineProblem } from "../modules/Policies/index.js";
 export type {
+  CommonCouplingPolicy,
   SubmodulePolicy,
   ImportPolicy,
   GlobalFilesPolicy,

@@ -25,6 +25,7 @@ Both packages share these rule implementations and preset rule sets.
 - `feod-structure/consistent-import-paths`: optional (`imports.paths: "respectful"`) relative paths inside entities and absolute paths between them, with safe autofix.
 - `feod-structure/no-common-index`: disallows `common/**/index.*` files and imports.
 - `feod-structure/no-common-deep`: disallows deep nesting in `common` (configurable).
+- `feod-structure/common-coupling`: optional (`extra.commonCoupling`) limits internal fan-in, fan-out, component size and edges between files in `common`.
 - `feod-structure/no-zigzag-imports`: disallows zig-zag relative imports between modules.
 - `feod-structure/no-unknown-files`: disallows files outside known FEOD layers.
 - `feod-structure/visibility-levels`: limits import depth for configured levels.
@@ -457,7 +458,21 @@ list is needed for it. Use `ignore` only for generated files inside a root.
 ### Large-file registry (`extra.largeFiles`)
 
 `extra` groups opt-in rules that are not FEOD structure itself (`large-files`,
-`confine`): both presets leave them off and the configuration enables them. `extra.largeFiles`
+`common-coupling`, `confine`): both presets leave them off and the configuration enables them. `extra.commonCoupling`
+enables `common-coupling`: inside `common`, per-file internal `maxFanIn` / `maxFanOut`
+and per weak component `maxComponentSize` / `maxComponentEdges` are limits on value imports
+between common files. Set at least one field; root overrides replace the object. The rule
+checks common files only. `analyzeCommonCoupling({ rootDir, ... })` (also exported by
+the Oxlint package) returns nodes with `fanIn`/`fanOut`/`degree`, internal edges and weak
+components (with `cyclic`) without applying limits.
+
+```js
+createConfig({ rootDefault: { extra: { commonCoupling: {
+  maxFanIn: 3, maxFanOut: 3, maxComponentSize: 4, maxComponentEdges: 6,
+} } } });
+```
+
+`extra.largeFiles`
 enables `large-files`: a linted file over its limit (`thresholds` by extension
 such as `".vue"`, with `default`, 400 when omitted) must either be split or be
 listed in `files` as `"path/from/root.ts": { ceiling, plan }`. The ceiling

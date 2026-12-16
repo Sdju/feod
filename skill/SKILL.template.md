@@ -30,7 +30,9 @@ edges, cycles, profile and drift), run `node "$SKILL_DIR/scripts/feod.mjs" map -
 project root instead of scanning the tree by hand. Optional `--module <Name>` adds the importer
 file list for that module. `info` is disk/config only; `analyze` is the full import dump
 (`--files` for the raw file graph); `dag` builds a module DAG with cyclic components
-collapsed (`--format mermaid|dot|text|json`, default Mermaid). Commands need Node ≥ 20.19
+collapsed (`--format mermaid|dot|text|json`, default Mermaid); `entity <module|file>
+--depth N [--direction in|out|both]` inspects one entity and its connections up to
+depth. Commands need Node ≥ 20.19
 and no install: the skill
 bundles `@o-feod/analyzer`. Configs may be `package.json#feod`, `feod.config.json` or an
 executable `feod.config.{js,mjs,cjs,ts,mts,cts}`. In a workspace root without its own FEOD
