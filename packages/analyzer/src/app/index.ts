@@ -48,6 +48,16 @@ export type {
   RootReport,
 } from "../modules/Report/index.js";
 
+export {
+  buildRootDag,
+  buildProjectDag,
+  generateProjectDag,
+  renderDagMermaid,
+  renderDagDot,
+  renderDagText,
+} from "../modules/Dag/index.js";
+export type { DagEdge, DagNode, DagOptions, ProjectDag, RootDag } from "../modules/Dag/index.js";
+
 export { readProfile, profileLayers, PROFILE_FILE } from "../modules/Profile/index.js";
 export type { ProfileInfo } from "../modules/Profile/index.js";
 

@@ -16,7 +16,8 @@ pnpm add -D @o-feod/analyzer
 ```
 
 Installing `@o-feod/eslint-structure-plugin` or `@o-feod/oxlint-structure-plugin`
-pulls this package in as well.
+pulls this package in as well. The plugins re-export `mapProject`, `analyzeProject`,
+`generateProjectDag`, `buildModuleGraph`, `buildFileGraph` and `buildInventory`.
 
 ## Briefing
 
@@ -49,6 +50,33 @@ one module and optionally includes the raw file-level edge list.
 
 Skill CLI: `feod map` is the briefing; `info` is disk/config only; `analyze` is
 the full import dump including every importer file.
+
+## Module DAG
+
+`generateProjectDag(rootDir, { module })` runs the analyzer and condenses every
+strongly connected component with a cycle into one node, so the result is always
+a directed acyclic graph. `buildProjectDag(report)` does the same for an existing
+`ProjectReport`; `buildRootDag(rootReport)` works on one root.
+
+```js
+import { generateProjectDag, renderDagMermaid, renderDagDot, renderDagText } from "@o-feod/analyzer";
+
+const dag = generateProjectDag(process.cwd());
+console.log(renderDagMermaid(dag));
+console.log(renderDagDot(dag));
+console.log(renderDagText(dag));
+```
+
+Each `DagNode` has `id`, `label`, `modules`, `paths` and `cyclic`; a collapsed
+cycle lists all member modules and is labeled `A + B`. `edges` are deduplicated
+between condensed nodes with a `count` of original module edges, `order` is a
+topological order of node ids, and `cycles` keeps the analyzer's original module
+cycle paths. Acyclic nodes contain exactly one module.
+
+Skill CLI: `feod dag` prints Mermaid by default; use `--format dot|text|json`
+(or `--json`) and `--module <name>` to limit the DAG to a module and its direct
+edge endpoints. Workspace mode works like `map`: use `--workspaces` or run in a
+workspace root without its own FEOD config.
 
 ## Lower-level API
 

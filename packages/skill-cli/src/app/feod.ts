@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { ANALYZE_USAGE, runAnalyze } from "../commands/analyze/index.js";
+import { DAG_USAGE, runDag } from "../commands/dag/index.js";
 import { INFO_USAGE, runInfo } from "../commands/info/index.js";
 import { MAP_USAGE, runMap } from "../commands/map/index.js";
 
@@ -11,7 +12,9 @@ if (command === "map") {
   process.exitCode = runInfo(rest);
 } else if (command === "analyze") {
   process.exitCode = runAnalyze(rest);
+} else if (command === "dag") {
+  process.exitCode = runDag(rest);
 } else {
-  process.stderr.write(`usage:\n  ${MAP_USAGE}\n  ${INFO_USAGE}\n  ${ANALYZE_USAGE}\n`);
+  process.stderr.write(`usage:\n  ${MAP_USAGE}\n  ${INFO_USAGE}\n  ${ANALYZE_USAGE}\n  ${DAG_USAGE}\n`);
   process.exitCode = command === undefined || command === "--help" ? 0 : 64;
 }

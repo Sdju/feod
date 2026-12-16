@@ -136,6 +136,14 @@ export type {
 export { extractStaticDependencies } from "../modules/Architecture/index.js";
 export type { ExtractedDependency, DependencyKind } from "../modules/Architecture/index.js";
 export { analyzeProject, analyzeRoot, renderAnalyzeText, mapProject, renderMapText } from "@o-feod/analyzer";
+export {
+  buildRootDag,
+  buildProjectDag,
+  generateProjectDag,
+  renderDagMermaid,
+  renderDagDot,
+  renderDagText,
+} from "@o-feod/analyzer";
 export type {
   AnalyzeOptions,
   FileEdge,
@@ -147,4 +155,9 @@ export type {
   RootReport,
   MapOptions,
   ProjectBrief,
+  DagEdge,
+  DagNode,
+  DagOptions,
+  ProjectDag,
+  RootDag,
 } from "@o-feod/analyzer";

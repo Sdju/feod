@@ -22624,7 +22624,8 @@ function indexOwners(inventory, modulesDir) {
 		names
 	};
 }
-function stronglyConnected(nodes, edges) {
+/** Strongly connected components of a directed graph; isolated nodes are included. */
+function stronglyConnectedComponents(nodes, edges) {
 	let index = 0;
 	const stack = [];
 	const onStack = /* @__PURE__ */ new Set();
@@ -22694,7 +22695,7 @@ function cycleFromComponent(nodes, edges) {
 function cyclesFromEdges(edges, label = (node) => node) {
 	const nodes = [.../* @__PURE__ */ new Set([...edges.keys(), ...[...edges.values()].flatMap((set) => [...set])])].sort();
 	const cycles = [];
-	for (const component of stronglyConnected(nodes, edges)) {
+	for (const component of stronglyConnectedComponents(nodes, edges)) {
 		const route = cycleFromComponent(component, edges);
 		if (!route) continue;
 		cycles.push({
@@ -22981,6 +22982,173 @@ function renderAnalyzeText(report) {
 		}
 		out.push(root.moduleCycles.length ? `  module cycles: ${root.moduleCycles.map(formatCycle$1).join("; ")}` : "  module cycles: none");
 		out.push(root.fileCycles.length ? `  file cycles: ${root.fileCycles.map(formatCycle$1).join("; ")}` : "  file cycles: none");
+	}
+	return `${out.join("\n")}\n`;
+}
+/** Condense one analyzer root graph into a DAG; each cyclic SCC becomes one node. */
+function buildRootDag(report) {
+	const owners = /* @__PURE__ */ new Map();
+	for (const module of report.modules) owners.set(module.path, {
+		path: module.path,
+		name: module.name
+	});
+	for (const edge of report.moduleEdges) {
+		if (!owners.has(edge.from)) owners.set(edge.from, {
+			path: edge.from,
+			name: edge.fromName
+		});
+		if (!owners.has(edge.to)) owners.set(edge.to, {
+			path: edge.to,
+			name: edge.toName
+		});
+	}
+	const paths = [...owners.keys()].sort();
+	const adjacency = new Map(paths.map((path) => [path, /* @__PURE__ */ new Set()]));
+	for (const edge of report.moduleEdges) {
+		if (!owners.has(edge.from) || !owners.has(edge.to)) continue;
+		adjacency.get(edge.from).add(edge.to);
+	}
+	const components = stronglyConnectedComponents(paths, adjacency).map((members) => [...members].sort((a, b) => a.localeCompare(b))).sort((a, b) => a[0].localeCompare(b[0]));
+	const nodes = [];
+	const nodeByPath = /* @__PURE__ */ new Map();
+	for (const members of components) {
+		const cyclic = members.length > 1 || members.length === 1 && adjacency.get(members[0])?.has(members[0]) === true;
+		const modules = members.map((member) => owners.get(member).name);
+		const node = {
+			id: members.length > 1 ? `cycle:${members.join("|")}` : members[0],
+			label: modules.join(" + "),
+			modules,
+			paths: members,
+			cyclic
+		};
+		nodes.push(node);
+		for (const member of members) nodeByPath.set(member, node);
+	}
+	const nodeIndex = new Map(nodes.map((node, index) => [node.id, index]));
+	const edgeCounts = /* @__PURE__ */ new Map();
+	for (const edge of report.moduleEdges) {
+		const from = nodeByPath.get(edge.from);
+		const to = nodeByPath.get(edge.to);
+		if (!from || !to || from.id === to.id) continue;
+		const key = `${from.id}\0${to.id}`;
+		const existing = edgeCounts.get(key);
+		if (existing) existing.count += 1;
+		else edgeCounts.set(key, {
+			from: from.id,
+			to: to.id,
+			count: 1
+		});
+	}
+	const edges = [...edgeCounts.values()].sort((a, b) => nodeIndex.get(a.from) - nodeIndex.get(b.from) || nodeIndex.get(a.to) - nodeIndex.get(b.to));
+	const indegree = new Map(nodes.map((node) => [node.id, 0]));
+	const outgoing = new Map(nodes.map((node) => [node.id, []]));
+	for (const edge of edges) {
+		indegree.set(edge.to, indegree.get(edge.to) + 1);
+		outgoing.get(edge.from).push(edge.to);
+	}
+	const ready = nodes.filter((node) => indegree.get(node.id) === 0).map((node) => node.id).sort((a, b) => nodeIndex.get(a) - nodeIndex.get(b));
+	const order = [];
+	while (ready.length) {
+		const id = ready.shift();
+		order.push(id);
+		for (const next of outgoing.get(id)) {
+			const left = indegree.get(next) - 1;
+			indegree.set(next, left);
+			if (left === 0) {
+				const position = ready.findIndex((candidate) => nodeIndex.get(candidate) > nodeIndex.get(next));
+				if (position === -1) ready.push(next);
+				else ready.splice(position, 0, next);
+			}
+		}
+	}
+	const cycles = report.moduleCycles.filter((cycle) => cycle.nodes.every((member) => nodeByPath.has(member)));
+	return {
+		root: report.root,
+		nodes,
+		edges,
+		order,
+		cycles
+	};
+}
+/** Transform a project report into condensed per-root module DAGs. */
+function buildProjectDag(report) {
+	return {
+		rootDir: report.rootDir,
+		configSource: report.configSource,
+		roots: report.roots.map((root) => buildRootDag(root))
+	};
+}
+/** Analyze a project and return its module DAG with cyclic components collapsed. */
+function generateProjectDag(rootDir, options = {}) {
+	return buildProjectDag(analyzeProject(rootDir, { module: options.module }));
+}
+function mermaidLabel(value) {
+	return value.replace(/\\/g, "\\\\").replace(/"/g, "#quot;").replace(/\r?\n/g, " ");
+}
+/** Render a project DAG as a Mermaid flowchart; cyclic nodes are labeled with all members. */
+function renderDagMermaid(dag) {
+	const lines = ["flowchart LR"];
+	const diagrams = [];
+	let index = 0;
+	for (const root of dag.roots) {
+		if (!root.nodes.length) continue;
+		const prefix = `r${index++}`;
+		const refs = new Map(root.nodes.map((node, nodeIndex) => [node.id, `${prefix}n${nodeIndex}`]));
+		lines.push(`  subgraph ${prefix}["${mermaidLabel(root.root)}"]`);
+		for (const node of root.nodes) lines.push(`    ${refs.get(node.id)}["${mermaidLabel(node.label)}"]`);
+		lines.push("  end");
+		diagrams.push({
+			root,
+			refs
+		});
+	}
+	for (const { root, refs } of diagrams) for (const edge of root.edges) lines.push(`  ${refs.get(edge.from)} --> ${refs.get(edge.to)}`);
+	return `${lines.join("\n")}\n`;
+}
+function dotLabel(value) {
+	return value.replace(/\\/g, "\\\\").replace(/"/g, "\\\"").replace(/\r?\n/g, "\\n");
+}
+/** Render a project DAG as a Graphviz DOT digraph. */
+function renderDagDot(dag) {
+	const lines = ["digraph feod {", "  rankdir=LR;"];
+	let index = 0;
+	for (const root of dag.roots) {
+		if (!root.nodes.length) continue;
+		const prefix = `r${index++}`;
+		const refs = new Map(root.nodes.map((node, nodeIndex) => [node.id, `${prefix}n${nodeIndex}`]));
+		lines.push(`  subgraph cluster_${prefix} {`);
+		lines.push(`    label="${dotLabel(root.root)}";`);
+		for (const node of root.nodes) {
+			const shape = node.cyclic ? "shape=box, " : "";
+			lines.push(`    ${refs.get(node.id)} [${shape}label="${dotLabel(node.label)}"];`);
+		}
+		lines.push("  }");
+		for (const edge of root.edges) lines.push(`  ${refs.get(edge.from)} -> ${refs.get(edge.to)};`);
+	}
+	lines.push("}");
+	return `${lines.join("\n")}\n`;
+}
+/** Compact human-readable DAG: collapsed nodes, edges, topological order and original cycles. */
+function renderDagText(dag) {
+	const out = [`FEOD DAG: ${dag.rootDir}`, `config:  ${dag.configSource ?? "defaults (no feod config)"}`];
+	for (const root of dag.roots) {
+		out.push("", `root ${root.root}`);
+		if (!root.nodes.length) {
+			out.push("  nodes: none");
+			continue;
+		}
+		const labels = new Map(root.nodes.map((node) => [node.id, node.label]));
+		out.push(`  nodes (${root.nodes.length}):`);
+		for (const node of root.nodes) out.push(`    ${node.label}${node.cyclic ? "  [cycle collapsed]" : ""}`);
+		if (root.edges.length) {
+			out.push("  edges:");
+			for (const edge of root.edges) {
+				const count = edge.count > 1 ? `  (${edge.count})` : "";
+				out.push(`    ${labels.get(edge.from)} -> ${labels.get(edge.to)}${count}`);
+			}
+		} else out.push("  edges: none");
+		if (root.order.length) out.push(`  order: ${root.order.map((id) => labels.get(id)).join(", ")}`);
+		out.push(root.cycles.length ? `  module cycles: ${root.cycles.map((cycle) => cycle.labels.join(" -> ")).join("; ")}` : "  module cycles: none");
 	}
 	return `${out.join("\n")}\n`;
 }
@@ -23729,7 +23897,7 @@ function flags$1(values) {
 		files: values.files || void 0
 	};
 }
-function renderWorkspace$1(workspace) {
+function renderWorkspace$2(workspace) {
 	const out = [`FEOD workspace analyze: ${workspace.rootDir}`];
 	if (!workspace.projects.length) {
 		out.push("", "no FEOD projects found");
@@ -23796,7 +23964,7 @@ function runAnalyze(argv, write = (text) => process.stdout.write(text)) {
 					}
 				})
 			};
-			write(values.json ? `${JSON.stringify(payload, null, 2)}\n` : renderWorkspace$1(payload));
+			write(values.json ? `${JSON.stringify(payload, null, 2)}\n` : renderWorkspace$2(payload));
 			if (!payload.projects.length) return 1;
 			if (payload.projects.some((project) => project.error)) return 2;
 			return 0;
@@ -23807,6 +23975,113 @@ function runAnalyze(argv, write = (text) => process.stdout.write(text)) {
 	} catch (error) {
 		if (error instanceof FeodConfigError) {
 			write(values.json ? `${JSON.stringify({ error: error.message })}\n` : `${error.message}\n`);
+			return 2;
+		}
+		throw error;
+	}
+}
+
+// src/commands/dag/index.ts
+const DAG_USAGE = "feod dag [--root <dir>] [--workspaces] [--json] [--format mermaid|dot|text|json] [--module <name>]   module DAG (cycles collapsed)";
+const FORMATS = [
+	"mermaid",
+	"dot",
+	"text",
+	"json"
+];
+function expandWorkspace$1(rootDir, flag) {
+	return flag || !hasFeodConfig(rootDir) && discoverWorkspaceProjects(rootDir).length > 0;
+}
+function renderDag(dag, format) {
+	if (format === "dot") return renderDagDot(dag);
+	if (format === "text") return renderDagText(dag);
+	if (format === "json") return `${JSON.stringify(dag, null, 2)}\n`;
+	return renderDagMermaid(dag);
+}
+function renderWorkspace$1(workspace, format) {
+	const out = [`FEOD workspace DAG: ${workspace.rootDir}`];
+	if (!workspace.projects.length) {
+		out.push("", "no FEOD projects found");
+		return `${out.join("\n")}\n`;
+	}
+	for (const project of workspace.projects) {
+		out.push("", `${project.path}:`);
+		if (project.error) {
+			out.push("  CONFIG ERROR");
+			out.push(`  ${project.error}`);
+			continue;
+		}
+		const rendered = renderDag(project.dag, format).trimEnd().split("\n").map((line) => `  ${line}`).join("\n");
+		out.push(rendered);
+	}
+	return `${out.join("\n")}\n`;
+}
+/** Wires arguments to @o-feod/analyzer DAG generation; returns the process exit code. */
+function runDag(argv, write = (text) => process.stdout.write(text)) {
+	const { values } = parseArgs({
+		args: argv,
+		options: {
+			root: { type: "string" },
+			json: {
+				type: "boolean",
+				default: false
+			},
+			workspaces: {
+				type: "boolean",
+				default: false
+			},
+			module: { type: "string" },
+			format: {
+				type: "string",
+				default: "mermaid"
+			}
+		},
+		strict: true
+	});
+	if (!FORMATS.includes(values.format)) {
+		write(`unknown DAG format: ${values.format} (expected ${FORMATS.join(", ")})\n`);
+		return 64;
+	}
+	const format = values.format;
+	const json = values.json || format === "json";
+	const options = { module: values.module };
+	try {
+		const rootDir = resolve(values.root ?? process.cwd());
+		if (expandWorkspace$1(rootDir, values.workspaces)) {
+			const workspace = collectWorkspaceInfo(rootDir);
+			const payload = {
+				rootDir: workspace.rootDir,
+				projects: workspace.projects.map((project) => {
+					if (project.error) return {
+						path: project.path,
+						error: project.error
+					};
+					const projectDir = project.path === "." ? workspace.rootDir : join(workspace.rootDir, project.path);
+					try {
+						return {
+							path: project.path,
+							dag: generateProjectDag(projectDir, options)
+						};
+					} catch (error) {
+						if (error instanceof FeodConfigError) return {
+							path: project.path,
+							error: error.message
+						};
+						throw error;
+					}
+				})
+			};
+			write(json ? `${JSON.stringify(payload, null, 2)}\n` : renderWorkspace$1(payload, format));
+			if (!payload.projects.length) return 1;
+			if (payload.projects.some((project) => project.error)) return 2;
+			return 0;
+		}
+		const dag = generateProjectDag(rootDir, options);
+		write(json ? `${JSON.stringify(dag, null, 2)}\n` : renderDag(dag, format));
+		return 0;
+	} catch (error) {
+		if (error instanceof FeodConfigError) {
+			write(json ? `${JSON.stringify({ error: error.message })}\n` : `${error.message}\n`);
 			return 2;
 		}
 		throw error;
@@ -23975,8 +24250,9 @@ const [command, ...rest] = process.argv.slice(2);
 if (command === "map") process.exitCode = runMap(rest);
 else if (command === "info") process.exitCode = runInfo(rest);
 else if (command === "analyze") process.exitCode = runAnalyze(rest);
+else if (command === "dag") process.exitCode = runDag(rest);
 else {
-	process.stderr.write(`usage:\n  ${MAP_USAGE}\n  ${INFO_USAGE}\n  ${ANALYZE_USAGE}\n`);
+	process.stderr.write(`usage:\n  ${MAP_USAGE}\n  ${INFO_USAGE}\n  ${ANALYZE_USAGE}\n  ${DAG_USAGE}\n`);
 	process.exitCode = command === void 0 || command === "--help" ? 0 : 64;
 }
 

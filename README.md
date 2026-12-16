@@ -78,7 +78,7 @@ export default [
 
 | Пакет | Описание |
 | --- | --- |
-| [`@o-feod/analyzer`](packages/analyzer) | Граф модулей, inventory и JSON-отчёты; общий для линтеров и skill CLI |
+| [`@o-feod/analyzer`](packages/analyzer) | Граф и DAG модулей, inventory и JSON-отчёты; общий для линтеров и skill CLI |
 | [`@o-feod/eslint-structure-plugin`](packages/eslint) | Правила FEOD для ESLint: слои, публичный API модулей, подмодули, циклы, структура файлов |
 | [`@o-feod/oxlint-structure-plugin`](packages/oxlint) | Те же правила для Oxlint через тонкий адаптер |
 

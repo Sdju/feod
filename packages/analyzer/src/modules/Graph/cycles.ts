@@ -3,7 +3,8 @@ export type GraphCycle = {
   labels: string[];
 };
 
-function stronglyConnected(nodes: string[], edges: Map<string, Set<string>>): string[][] {
+/** Strongly connected components of a directed graph; isolated nodes are included. */
+export function stronglyConnectedComponents(nodes: string[], edges: Map<string, Set<string>>): string[][] {
   let index = 0;
   const stack: string[] = [];
   const onStack = new Set<string>();
@@ -81,7 +82,7 @@ function cycleFromComponent(nodes: string[], edges: Map<string, Set<string>>): s
 export function cyclesFromEdges(edges: Map<string, Set<string>>, label = (node: string) => node): GraphCycle[] {
   const nodes = [...new Set([...edges.keys(), ...[...edges.values()].flatMap(set => [...set])])].sort();
   const cycles: GraphCycle[] = [];
-  for (const component of stronglyConnected(nodes, edges)) {
+  for (const component of stronglyConnectedComponents(nodes, edges)) {
     const route = cycleFromComponent(component, edges);
     if (!route) continue;
     cycles.push({

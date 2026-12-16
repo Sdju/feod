@@ -29,11 +29,13 @@ To see the project as FEOD sees it in one pass (layers, module cards with import
 edges, cycles, profile and drift), run `node "$SKILL_DIR/scripts/feod.mjs" map --json` from the
 project root instead of scanning the tree by hand. Optional `--module <Name>` adds the importer
 file list for that module. `info` is disk/config only; `analyze` is the full import dump
-(`--files` for the raw file graph). Commands need Node ≥ 20.19 and no install: the skill
+(`--files` for the raw file graph); `dag` builds a module DAG with cyclic components
+collapsed (`--format mermaid|dot|text|json`, default Mermaid). Commands need Node ≥ 20.19
+and no install: the skill
 bundles `@o-feod/analyzer`. Configs may be `package.json#feod`, `feod.config.json` or an
 executable `feod.config.{js,mjs,cjs,ts,mts,cts}`. In a workspace root without its own FEOD
-config `map` inspects nested projects; `map --workspaces` forces that. Use `info --workspaces`
-or `analyze --workspaces` for the older split reports.
+config `map` inspects nested projects; `map --workspaces` forces that; `dag` does the same.
+Use `info --workspaces` or `analyze --workspaces` for the older split reports.
 
 Never edit files of this skill to fit a project; the profile is the only project-specific file.
 

@@ -11,11 +11,27 @@ export {
   renderAnalyzeText,
   mapProject,
   renderMapText,
+  buildProjectDag,
+  generateProjectDag,
+  renderDagMermaid,
+  renderDagDot,
+  renderDagText,
   buildModuleGraph,
   buildFileGraph,
   buildInventory,
 } from "@o-feod/eslint-structure-plugin";
-export type { AnalyzeOptions, ProjectReport, RootReport, MapOptions, ProjectBrief } from "@o-feod/analyzer";
+export type {
+  AnalyzeOptions,
+  ProjectReport,
+  RootReport,
+  MapOptions,
+  ProjectBrief,
+  DagEdge,
+  DagNode,
+  DagOptions,
+  ProjectDag,
+  RootDag,
+} from "@o-feod/analyzer";
 export type { LargeFileRow, LargeFilesMarkdownOptions, LargeFileBlockFinding } from "@o-feod/eslint-structure-plugin";
 export type {
   LargeFileBlock,

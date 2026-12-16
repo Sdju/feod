@@ -21,6 +21,7 @@ pnpm add -D @o-feod/analyzer
 
 `@o-feod/eslint-structure-plugin` и `@o-feod/oxlint-structure-plugin` подтягивают
 analyzer как зависимость. Плагины реэкспортируют `mapProject`, `analyzeProject`,
+`generateProjectDag`, `renderDagMermaid`, `renderDagDot`, `renderDagText`,
 `buildModuleGraph`, `buildFileGraph` и `buildInventory`.
 
 ## Отчёт
@@ -48,6 +49,35 @@ node scripts/feod.mjs map --workspaces --json
 В корне workspace без собственного FEOD-конфига `map` сам обходит вложенные проекты.
 `info` — только конфиг, слои и drift на диске. `analyze` — каждый файл-импортёр.
 Нарушения матрицы слоёв ловят [правила линтера](/linting/).
+
+## DAG модулей
+
+`generateProjectDag(rootDir)` (или `buildProjectDag(analyzeProject(rootDir))`) сворачивает
+каждую сильносвязную компоненту с циклом в один узел и возвращает ориентированный
+ациклический граф. `buildRootDag(rootReport)` делает это для одного корня. Каждый узел
+содержит `id`, `label`, `modules`, `paths` и `cyclic`; у свёрнутого цикла `label` — это
+`A + B`, а `modules` перечисляет всех участников. Рёбра между узлами дедуплицированы и
+хранят `count` исходных рёбер, `order` — топологический порядок id (для каждого ребра
+`from -> to` узел `from` идёт раньше), `cycles` — исходные найденные циклы. В ациклическом
+графе каждый узел содержит ровно один модуль.
+
+```js
+import { generateProjectDag, renderDagMermaid, renderDagDot, renderDagText } from "@o-feod/analyzer";
+
+const dag = generateProjectDag(process.cwd());
+console.log(renderDagMermaid(dag));
+// также renderDagDot(dag) и renderDagText(dag)
+```
+
+CLI печатает Mermaid по умолчанию; формат задаётся `--format dot|text|json` или `--json`.
+`--module Cart` оставляет выбранный модуль и концы его прямых рёбер. В workspace без
+собственного конфига `dag` обходит вложенные проекты; `--workspaces` принудительно.
+
+```sh
+node scripts/feod.mjs dag --format mermaid
+node scripts/feod.mjs dag --format dot
+node scripts/feod.mjs dag --json --module Cart
+```
 
 ## Как читать граф
 
