@@ -1,6 +1,6 @@
 {
   "name": "@o-feod/oxlint-structure-plugin",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "FEOD architecture rules and presets for Oxlint",
   "license": "MIT",
   "type": "module",
