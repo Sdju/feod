@@ -13,6 +13,8 @@ import {
   type GlobalFilesPolicy,
   type ImportPolicy,
   type InventoryPolicy,
+  type LargeFileCounter,
+  type LargeFileEntry,
   type LargeFilesPolicy,
   type LayerAliases,
   type LayerDirs,
@@ -67,7 +69,15 @@ export type NormalizedRootConfig = Required<
     | "extra"
   >
 > & {
-  extra: { largeFiles?: Required<LargeFilesPolicy>; confine: ConfinePolicy };
+  extra: {
+    largeFiles?: {
+      thresholds: Record<string, number>;
+      blocks?: Record<string, number>;
+      count?: LargeFileCounter;
+      files: Record<string, LargeFileEntry>;
+    };
+    confine: ConfinePolicy;
+  };
   globals: Required<GlobalFilesPolicy>;
   modules: Required<ModulePolicy>;
   inventory: Required<InventoryPolicy>;
@@ -134,6 +144,11 @@ export function normalizeFeodConfig(config: unknown, source: string): Normalized
     const entry = mergeRootOptions(defaults, overrides);
     const problem = confineProblem(entry.extra?.confine ?? []);
     if (problem) throw new FeodConfigError(`${source}: /roots/${directory}/extra/confine${problem}`);
+    const largeFiles = entry.extra?.largeFiles;
+    if (largeFiles?.count !== undefined && typeof largeFiles.count !== "function")
+      throw new FeodConfigError(
+        `${source}: /roots/${directory}/extra/largeFiles/count: must be a function (use feod.config.js, .mjs, .cjs, .ts, .mts or .cts)`,
+      );
     normalized[root] = normalizeRoot(entry, root);
   }
   for (const [root, options] of Object.entries(normalized)) {
@@ -218,6 +233,8 @@ function normalizeRoot(input: FeodRootConfig, srcRoot: string): NormalizedRootCo
         ? {
             largeFiles: {
               thresholds: { default: DEFAULT_LARGE_FILE_LIMIT, ...input.extra.largeFiles.thresholds },
+              ...(input.extra.largeFiles.blocks ? { blocks: { ...input.extra.largeFiles.blocks } } : {}),
+              ...(input.extra.largeFiles.count ? { count: input.extra.largeFiles.count } : {}),
               files: Object.fromEntries(
                 Object.entries(input.extra.largeFiles.files ?? {}).map(([file, entry]) => [
                   relativePath(file),

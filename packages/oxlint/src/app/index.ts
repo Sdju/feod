@@ -4,6 +4,8 @@ export {
   FeodConfigError,
   largeFilesRows,
   renderLargeFilesMarkdown,
+  checkLargeFileBlocks,
+  parseVueBlocks,
   analyzeProject,
   analyzeRoot,
   renderAnalyzeText,
@@ -14,7 +16,14 @@ export {
   buildInventory,
 } from "@o-feod/eslint-structure-plugin";
 export type { AnalyzeOptions, ProjectReport, RootReport, MapOptions, ProjectBrief } from "@o-feod/analyzer";
-export type { LargeFileRow, LargeFilesMarkdownOptions } from "@o-feod/eslint-structure-plugin";
+export type { LargeFileRow, LargeFilesMarkdownOptions, LargeFileBlockFinding } from "@o-feod/eslint-structure-plugin";
+export type {
+  LargeFileBlock,
+  LargeFileCounter,
+  LargeFileEntry,
+  LargeFileMeasure,
+  LargeFilesPolicy,
+} from "@o-feod/eslint-structure-plugin";
 export type {
   FeodConfig,
   FeodRootConfig,

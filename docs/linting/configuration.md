@@ -482,6 +482,34 @@ Projector), кроме импорта модулем собственного п
 Oxlint) считают строки тем же счётчиком, что и правило; путь вывода и тексты задаёт
 вызывающий код.
 
+Для `.vue` правило разбирает базовые блоки `template`, `script`, `style` и
+пользовательские блоки. `blocks` задаёт лимиты строк по имени блока, а `count`
+(функция только в JS/TS-конфиге) заменяет подсчёт строк файла на эффективный —
+например, можно игнорировать `style` или считать его с коэффициентом:
+
+```js
+// feod.config.mjs
+export default {
+  rootDefault: {
+    extra: {
+      largeFiles: {
+        thresholds: { default: 400, ".vue": 250 },
+        blocks: { template: 120, script: 140, style: 80 },
+        count: ({ blocks }) =>
+          blocks.reduce((sum, block) => sum + block.lines * (block.name === "style" ? 0.5 : 1), 0),
+      },
+    },
+  },
+};
+```
+
+`count` получает `{ file, text, lines, blocks }` (`blocks` — поля `name`,
+`attributes`, `content`, `lines`, `startLine`, `endLine`) и должен вернуть
+конечное неотрицательное число; результат округляется до целого. `blocks` —
+независимые лимиты на каждый блок, `count` — эффективный размер файла для
+`thresholds` и `files`. Полный `.vue` читается с диска, даже когда Oxlint
+передаёт правилу только `<script>`-блок.
+
 ### Ограничение импортов и строк (`extra.confine`)
 
 Правило `confine` выключено в presets и включается непустым списком `extra.confine`

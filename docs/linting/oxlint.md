@@ -128,7 +128,8 @@ export default defineConfig(config);
 ## TypeScript, Vue и резолвер
 
 Oxlint использует свой парсер. FEOD проверяет импорты внутри Vue `<script>`
-и `<script setup lang="ts">`, но не шаблоны. Пользовательские ESLint-парсеры
+и `<script setup lang="ts">`, но не шаблоны. Правило `large-files` для `.vue`
+читает полный SFC с диска и разбирает блоки для `blocks`/`count`. Пользовательские ESLint-парсеры
 и processors в Oxlint не переносятся.
 
 Встроенная поддержка `tsconfig` в Oxlint не настраивает JavaScript-резолвер

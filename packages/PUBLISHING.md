@@ -19,8 +19,8 @@ the following trusted publisher for **each** package on npmjs.com afterwards:
 | Environment | Leave empty |
 | Allowed actions | Allow direct `npm publish` |
 
-The trust relationships are configured for the ESLint and Oxlint packages; `@o-feod/config` is new and needs its initial authenticated publish and trust setup first (the plugins depend on it, so it must be published before them). To recreate them
-with npm 11.15+ after an initial authenticated publication:
+All four packages have been published. To recreate a trusted publisher
+with npm 11.15+, run the corresponding command and verify the result:
 
 ```sh
 npm trust github @o-feod/config --repo Sdju/feod --file publish-npm-packages.yml --allow-publish --yes
@@ -28,6 +28,7 @@ npm trust github @o-feod/analyzer --repo Sdju/feod --file publish-npm-packages.y
 npm trust github @o-feod/eslint-structure-plugin --repo Sdju/feod --file publish-npm-packages.yml --allow-publish --yes
 npm trust github @o-feod/oxlint-structure-plugin --repo Sdju/feod --file publish-npm-packages.yml --allow-publish --yes
 npm trust list @o-feod/config
+npm trust list @o-feod/analyzer
 npm trust list @o-feod/eslint-structure-plugin
 npm trust list @o-feod/oxlint-structure-plugin
 ```
@@ -37,9 +38,7 @@ The initial `0.1.0-bootstrap.0` versions use the `bootstrap` tag; stable release
 use `latest` and are published by the trusted workflow. npm may take a few
 minutes to process newly published packages before they can be installed.
 
-The repository is currently private. OIDC publishing works for private
-repositories, but npm provenance is only generated from public repositories.
-The workflow selects provenance automatically from the repository visibility.
+The workflow enables npm provenance for public repositories.
 
 ## Releases
 
@@ -52,12 +51,12 @@ The workflow selects provenance automatically from the repository visibility.
 so the workflow can resume after a partial release. An existing version cannot
 be replaced; increment its version to publish updated contents.
 
-The pipeline builds and tests both packages, then publishes archives produced
+The pipeline builds and tests all four packages, then publishes archives produced
 by `pnpm pack`. Packing converts the `workspace:^` dependencies between packages into an npm
 version range. A dry run checks archive contents, but does not verify the OIDC
 trust relationship; only a real publish does that.
 
-Local archive validation (after building both packages):
+Local archive validation (after building all four packages):
 
 ```sh
 node scripts/publish-npm.mjs

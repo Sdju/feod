@@ -487,6 +487,33 @@ const rows = largeFilesRows({ rootDir: process.cwd(), policy: feod.rootDefault.e
 writeFileSync("docs/large-files.md", renderLargeFilesMarkdown(rows, { title: "Large files" }));
 ```
 
+For `.vue` files the rule parses basic top-level blocks (`template`, `script`,
+`style` and custom blocks). `blocks` sets per-block line limits by lower-case tag
+name, while `count` (a function in JS/TS configs only) replaces the file count
+with an effective one, for example ignoring or weighting `style`:
+
+```js
+// feod.config.mjs
+export default {
+  rootDefault: {
+    extra: {
+      largeFiles: {
+        thresholds: { default: 400, ".vue": 250 },
+        blocks: { template: 120, script: 140, style: 80 },
+        count: ({ blocks }) =>
+          blocks.reduce((sum, block) => sum + block.lines * (block.name === "style" ? 0.5 : 1), 0),
+      },
+    },
+  },
+};
+```
+
+`count` receives `{ file, text, lines, blocks }` (`name`, `attributes`, `content`,
+`lines`, `startLine`, `endLine`) and returns a finite non-negative number,
+rounded to whole lines. `blocks` are independent per-block limits; `count` feeds
+the effective size into `thresholds`/`files`. For `.vue` the rule reads the full
+SFC from disk even when Oxlint supplies only a `<script>` block.
+
 ### Confining imports and literals (`extra.confine`)
 
 `extra.confine` lets a team keep chosen imports or text inside specific files, such as

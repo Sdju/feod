@@ -19684,6 +19684,16 @@ var feod_schema_default = {
 									"minimum": 1
 								}
 							},
+							"blocks": {
+								"type": "object",
+								"description": "Per-block line limits for .vue SFC blocks, keyed by lower-case tag name (template, script, style, or a custom block).",
+								"propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+								"additionalProperties": {
+									"type": "integer",
+									"minimum": 1
+								}
+							},
+							"count": { "description": "Custom effective line counter callback (JavaScript/TypeScript configs only): receives { file, text, lines, blocks } and returns a finite non-negative line count." },
 							"files": {
 								"type": "object",
 								"propertyNames": { "minLength": 1 },
@@ -19806,6 +19816,8 @@ function normalizeFeodConfig(config, source) {
 		const entry = mergeRootOptions(defaults, overrides);
 		const problem = confineProblem(entry.extra?.confine ?? []);
 		if (problem) throw new FeodConfigError(`${source}: /roots/${directory}/extra/confine${problem}`);
+		const largeFiles = entry.extra?.largeFiles;
+		if (largeFiles?.count !== void 0 && typeof largeFiles.count !== "function") throw new FeodConfigError(`${source}: /roots/${directory}/extra/largeFiles/count: must be a function (use feod.config.js, .mjs, .cjs, .ts, .mts or .cts)`);
 		normalized[root] = normalizeRoot(entry, root);
 	}
 	for (const [root, options] of Object.entries(normalized)) for (const dependency of options.dependencies) if (!Object.prototype.hasOwnProperty.call(normalized, dependency)) throw new FeodConfigError(`${source}: /roots/${root}/dependencies: unknown root '${dependency}'`);
@@ -19912,6 +19924,8 @@ function normalizeRoot(input, srcRoot) {
 					default: 400,
 					...input.extra.largeFiles.thresholds
 				},
+				...input.extra.largeFiles.blocks ? { blocks: { ...input.extra.largeFiles.blocks } } : {},
+				...input.extra.largeFiles.count ? { count: input.extra.largeFiles.count } : {},
 				files: Object.fromEntries(Object.entries(input.extra.largeFiles.files ?? {}).map(([file, entry]) => [relativePath(file), { ...entry }]))
 			} } : {}
 		},

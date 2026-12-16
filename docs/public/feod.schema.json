@@ -444,6 +444,20 @@
                     "minimum": 1
                   }
                 },
+                "blocks": {
+                  "type": "object",
+                  "description": "Per-block line limits for .vue SFC blocks, keyed by lower-case tag name (template, script, style, or a custom block).",
+                  "propertyNames": {
+                    "pattern": "^[a-z][a-z0-9-]*$"
+                  },
+                  "additionalProperties": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "count": {
+                  "description": "Custom effective line counter callback (JavaScript/TypeScript configs only): receives { file, text, lines, blocks } and returns a finite non-negative line count."
+                },
                 "files": {
                   "type": "object",
                   "propertyNames": {

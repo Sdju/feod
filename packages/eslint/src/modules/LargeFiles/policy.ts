@@ -1,8 +1,15 @@
 import path from "node:path";
 
-import { DEFAULT_LARGE_FILE_LIMIT, type LargeFileEntry, type LargeFilesPolicy } from "@o-feod/config";
+import {
+  DEFAULT_LARGE_FILE_LIMIT,
+  type LargeFileBlock,
+  type LargeFileCounter,
+  type LargeFileEntry,
+  type LargeFileMeasure,
+  type LargeFilesPolicy,
+} from "@o-feod/config";
 export { DEFAULT_LARGE_FILE_LIMIT };
-export type { LargeFileEntry, LargeFilesPolicy };
+export type { LargeFileBlock, LargeFileCounter, LargeFileEntry, LargeFileMeasure, LargeFilesPolicy };
 
 export const largeFilesSchema = {
   type: "object",
@@ -12,6 +19,15 @@ export const largeFilesSchema = {
       type: "object",
       additionalProperties: { type: "integer", minimum: 1 },
       propertyNames: { pattern: "^(default|\\.[^./\\\\]+)$" },
+    },
+    blocks: {
+      type: "object",
+      propertyNames: { pattern: "^[a-z][a-z0-9-]*$" },
+      additionalProperties: { type: "integer", minimum: 1 },
+    },
+    count: {
+      description:
+        "Custom effective line counter callback (JavaScript/TypeScript configs only): receives { file, text, lines, blocks } and returns a finite non-negative line count.",
     },
     files: {
       type: "object",
@@ -48,6 +64,35 @@ export function checkLargeFile(file: string, lines: number, policy: LargeFilesPo
   if (lines <= limit) return { id: "withinLimit", limit };
   if (lines < entry.ceiling) return { id: "shrank", ceiling: entry.ceiling };
   return undefined;
+}
+
+export type LargeFileBlockFinding = {
+  id: "blockTooLarge";
+  block: string;
+  line: number;
+  limit: number;
+  lines: number;
+};
+
+/** Per-block limits declared in `extra.largeFiles.blocks`; independent of the file registry. */
+export function checkLargeFileBlocks(blocks: LargeFileBlock[], policy: LargeFilesPolicy): LargeFileBlockFinding[] {
+  const limits = policy.blocks;
+  if (!limits) return [];
+  const findings: LargeFileBlockFinding[] = [];
+  for (const block of blocks) {
+    if (!Object.prototype.hasOwnProperty.call(limits, block.name)) continue;
+    const limit = limits[block.name]!;
+    if (block.lines > limit) {
+      findings.push({
+        id: "blockTooLarge",
+        block: block.name,
+        line: block.startLine,
+        limit,
+        lines: block.lines,
+      });
+    }
+  }
+  return findings;
 }
 
 export const lineCount = (text: string) => text.split("\n").length - 1;

@@ -141,4 +141,43 @@ describe("normalizeFeodConfig", () => {
   it("rejects a root that escapes the project", () => {
     expect(() => normalizeFeodConfig({ roots: { "../x": {} } }, "inline")).toThrow();
   });
+
+  it("normalizes large-file block limits and a custom counter", () => {
+    const count = () => 10;
+    const normalized = normalizeFeodConfig(
+      {
+        extra: {
+          largeFiles: {
+            thresholds: { ".vue": 20 },
+            blocks: { template: 12, style: 8 },
+            count,
+            files: { "src/./big.vue": { ceiling: 30, plan: "split" } },
+          },
+        },
+      },
+      "inline",
+    );
+    expect(normalized.roots.src!.extra.largeFiles).toEqual({
+      thresholds: { default: 400, ".vue": 20 },
+      blocks: { template: 12, style: 8 },
+      count,
+      files: { "src/big.vue": { ceiling: 30, plan: "split" } },
+    });
+    expect(normalizeFeodConfig({ extra: { largeFiles: {} } }, "inline").roots.src!.extra.largeFiles).toEqual({
+      thresholds: { default: 400 },
+      files: {},
+    });
+  });
+
+  it("rejects invalid large-file blocks and non-function counters", () => {
+    expect(() => normalizeFeodConfig({ extra: { largeFiles: { blocks: { Template: 10 } } } }, "inline")).toThrow(
+      FeodConfigError,
+    );
+    expect(() => normalizeFeodConfig({ extra: { largeFiles: { blocks: { style: 0 } } } }, "inline")).toThrow(
+      FeodConfigError,
+    );
+    expect(() => normalizeFeodConfig({ extra: { largeFiles: { count: 10 as never } } }, "inline")).toThrow(
+      /extra\/largeFiles\/count: must be a function/,
+    );
+  });
 });

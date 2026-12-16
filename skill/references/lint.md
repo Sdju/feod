@@ -171,7 +171,7 @@ invent options to express them. Verify rule capabilities before relaxing a polic
 | `visibility-levels` | Configured `levels` depth; recommended disables it, strict enables it but an empty levels list imposes no limit |
 | `no-submodule-of-submodule` | Access into nested submodules; expose the required API at the appropriate boundary |
 | `pages-private-modules` | Access to `_page` internals outside their owning page scope |
-| `large-files` | Optional size registry (`extra.largeFiles`): split or register with ceiling + plan; ceilings only go down |
+| `large-files` | Optional size registry (`extra.largeFiles`): split or register with ceiling + plan; `.vue` `blocks` limits and custom `count` function |
 | `confine` | Optional (`extra.confine`): confine import globs / literal regexes to `allowedIn` files |
 | `global-files` | Optional globals path allowlist |
 | `module-names` | Optional forbidden owner names, including empty/asset-only via inventory |

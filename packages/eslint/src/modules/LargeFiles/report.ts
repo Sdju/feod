@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { lineCount, sizeLimit, type LargeFilesPolicy } from "./policy.js";
+import { sizeLimit, type LargeFilesPolicy } from "./policy.js";
+import { measureLargeFile } from "./source.js";
 
 export type LargeFileRow = {
   file: string;
@@ -17,12 +18,13 @@ export function largeFilesRows(options: { rootDir: string; policy: LargeFilesPol
   const rootDir = path.resolve(options.rootDir);
   return Object.entries(options.policy.files ?? {})
     .map(([file, entry]) => {
-      let lines: number | null = null;
+      let text: string | null = null;
       try {
-        lines = lineCount(fs.readFileSync(path.resolve(rootDir, file), "utf8"));
+        text = fs.readFileSync(path.resolve(rootDir, file), "utf8");
       } catch {
         // A missing file is reported as such; the large-files rule flags the stale entry.
       }
+      const lines = text === null ? null : measureLargeFile(file, text, options.policy).lines;
       return {
         file,
         lines,

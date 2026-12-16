@@ -267,4 +267,118 @@ describe("Oxlint package", () => {
       expect.objectContaining({ code: "feod-structure(layer-imports)" }),
     ]);
   });
+
+  it("parses Vue blocks and resolves custom counters from a JS config", () => {
+    const file = writeFile(
+      "src/common/big.vue",
+      [
+        "<template>",
+        "  <div>one</div>",
+        "  <div>two</div>",
+        "  <div>three</div>",
+        "</template>",
+        "<script setup>",
+        "const value = 1;",
+        "</script>",
+        "<style>",
+        ".a { color: red; }",
+        ".b { color: blue; }",
+        "</style>",
+        "",
+      ].join("\n"),
+    );
+    const configFile = writeFile(
+      "oxlint.config.ts",
+      `import { createConfig } from '@o-feod/oxlint-structure-plugin/configs';
+const ignoredBlock = 'style';
+export default {
+  ...createConfig({
+    extra: {
+      largeFiles: {
+        thresholds: { default: 100, '.vue': 3 },
+        blocks: { template: 2 },
+        count: ({ blocks }) => blocks
+          .filter(block => block.name !== ignoredBlock)
+          .reduce((total, block) => total + block.lines, 0),
+      },
+    },
+  }),
+  categories: { correctness: 'off' },
+};
+`,
+    );
+    const result = spawnSync(
+      process.execPath,
+      [cli, "--config", configFile, "--threads=1", "--no-ignore", "--format=json", file],
+      { cwd: rootDir, encoding: "utf8", timeout: 15_000 },
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(1);
+    const diagnostics = JSON.parse(result.stdout).diagnostics as { code: string; message: string }[];
+    expect(diagnostics.map(diagnostic => diagnostic.code)).toEqual([
+      "feod-structure(large-files)",
+      "feod-structure(large-files)",
+    ]);
+    expect(diagnostics.map(diagnostic => diagnostic.message)).toEqual([
+      expect.stringContaining("src/common/big.vue has 4 lines, over the 3 limit"),
+      expect.stringContaining("src/common/big.vue template block at line 1 has 3 lines, over the 2 limit"),
+    ]);
+  });
+
+  it("handles HTML strings inside Vue scripts and does not duplicate diagnostics for dual script blocks", () => {
+    const file = writeFile(
+      "src/common/dual.vue",
+      [
+        "<template>",
+        "  <div>one</div>",
+        "  <div>two</div>",
+        "  <div>three</div>",
+        "</template>",
+        "<script>",
+        'export const html = "<br /><div>ok</div>";',
+        "</script>",
+        "<script setup>",
+        "const value = 2;",
+        "</script>",
+        "",
+      ].join("\n"),
+    );
+    const configFile = writeFile(
+      "oxlint.dual.config.ts",
+      `import { createConfig } from '@o-feod/oxlint-structure-plugin/configs';
+export default {
+  ...createConfig({
+    extra: {
+      largeFiles: {
+        thresholds: { default: 100, '.vue': 4 },
+        blocks: { template: 2 },
+        count({ blocks }) {
+          return blocks.reduce((total, block) => total + block.lines, 0);
+        },
+      },
+    },
+  }),
+  categories: { correctness: 'off' },
+};
+`,
+    );
+    const result = spawnSync(
+      process.execPath,
+      [cli, "--config", configFile, "--threads=1", "--no-ignore", "--format=json", file],
+      { cwd: rootDir, encoding: "utf8", timeout: 15_000 },
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(1);
+    const diagnostics = JSON.parse(result.stdout).diagnostics as { code: string; message: string }[];
+    expect(diagnostics.map(diagnostic => diagnostic.code)).toEqual([
+      "feod-structure(large-files)",
+      "feod-structure(large-files)",
+    ]);
+    expect(diagnostics.map(diagnostic => diagnostic.message)).toEqual([
+      expect.stringContaining("src/common/dual.vue has 5 lines, over the 4 limit"),
+      expect.stringContaining("src/common/dual.vue template block at line 1 has 3 lines, over the 2 limit"),
+    ]);
+  });
 });

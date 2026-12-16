@@ -172,7 +172,10 @@ transit semantics and the separate strict depth rule are retained.
 
 Optional `extra` rules `large-files` (`extra.largeFiles`) and `confine` (per-root `extra.confine` list of import globs / literal regexes
 allowed only in listed files), `global-files`, `module-names`, `module-entries`, `no-module-cycles`
-and `no-file-cycles` share the ESLint implementation. Configure
+and `no-file-cycles` share the ESLint implementation. `.vue` block parsing,
+`largeFiles.blocks` limits and custom line counters are shared as well; the full
+SFC is read from disk for those checks even though Oxlint supplies only script
+blocks to JS rules. Configure
 `globals.allowedFiles`, `modules.forbiddenNames`, `modules.requirePublicEntry`,
 `cycles.modules` and `cycles.files` per root to enable these rules; empty lists /
 false disable them and presets leave them off by default. `inventory.uncovered`

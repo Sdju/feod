@@ -51,9 +51,39 @@ export type LargeFileEntry = {
   /** How the file is going to be split. */
   plan: string;
 };
+export type LargeFileBlock = {
+  /** Lower-case tag name (`template`, `script`, `style`, or a custom SFC block). */
+  name: string;
+  /** Opening-tag attributes without the tag name and brackets. */
+  attributes: string;
+  /** Raw content between the opening and closing tags. */
+  content: string;
+  /** Content lines; opening and closing tag lines are not counted. */
+  lines: number;
+  /** 1-based line of the opening tag. */
+  startLine: number;
+  /** 1-based line of the closing tag (same as startLine for a self-closing block). */
+  endLine: number;
+};
+export type LargeFileMeasure = {
+  /** Project-relative POSIX path. */
+  file: string;
+  /** Full source text (for `.vue`, the whole component rather than only its scripts). */
+  text: string;
+  /** Raw line count of `text`. */
+  lines: number;
+  /** Parsed top-level `.vue` blocks; empty for other files. */
+  blocks: LargeFileBlock[];
+};
+/** Custom effective line counter; for JavaScript/TypeScript configs only, returns lines. */
+export type LargeFileCounter = (input: LargeFileMeasure) => number;
 export type LargeFilesPolicy = {
   /** Line limits by extension (".vue") with a required-by-default "default". */
   thresholds?: Record<string, number>;
+  /** Per-block limits for `.vue` SFC blocks, keyed by lower-case tag name. */
+  blocks?: Record<string, number>;
+  /** Custom effective line counter used instead of the raw line count. */
+  count?: LargeFileCounter;
   /** Registered oversized files by project-relative POSIX path. */
   files?: Record<string, LargeFileEntry>;
 };

@@ -6,9 +6,11 @@ import { Linter } from "eslint";
 
 import {
   checkLargeFile,
+  checkLargeFileBlocks,
   createConfig,
   FeodConfigError,
   largeFilesRows,
+  parseVueBlocks,
   renderLargeFilesMarkdown,
   type FeodRootConfig,
 } from "../src/app/index.js";
@@ -32,15 +34,40 @@ function project(files: string[] = []) {
   return rootDir;
 }
 
-function lint(rootDir: string, file: string, lines: number, root: FeodRootConfig) {
+function lintSource(rootDir: string, file: string, code: string, root: FeodRootConfig, patterns = ["**/*.ts"]) {
   const config = createConfig({ roots: { src: root } }, { rootDir });
   return new Linter({ cwd: rootDir })
-    .verify(body(lines), [{ ...config, files: ["**/*.ts"] }], {
+    .verify(code, [{ ...config, files: patterns }], {
       filename: path.join(rootDir, file),
     })
     .filter(message => message.ruleId === "feod-structure/large-files")
     .map(message => message.message);
 }
+
+function lint(rootDir: string, file: string, lines: number, root: FeodRootConfig) {
+  return lintSource(rootDir, file, body(lines), root);
+}
+
+const vueSource = [
+  "<template>",
+  '  <div v-if="ok">',
+  '    <template v-if="nested">',
+  "      <span>hi</span>",
+  "    </template>",
+  "  </div>",
+  "</template>",
+  "",
+  "<!-- comment -->",
+  '<script setup lang="ts">',
+  "// comment",
+  'const marker = "</template>";',
+  "</script>",
+  '<style scoped lang="scss">',
+  ".a { color: red; }",
+  ".b { color: blue; }",
+  "</style>",
+  "",
+].join("\n");
 
 const registry = (files: Record<string, { ceiling: number; plan: string }> = {}) => ({
   extra: { largeFiles: { thresholds: { default: 10, ".vue": 20 }, files } },
@@ -66,6 +93,57 @@ describe("checkLargeFile", () => {
   it("falls back to 400 lines without thresholds", () => {
     expect(checkLargeFile("a.ts", 400, {})).toBeUndefined();
     expect(checkLargeFile("a.ts", 401, {})).toEqual({ id: "needsEntry", limit: 400 });
+  });
+
+  it("checks per-block limits with block names, lines and limits", () => {
+    const blocks = parseVueBlocks(vueSource);
+    expect(checkLargeFileBlocks(blocks, { blocks: { template: 4, style: 1, script: 10 } })).toEqual([
+      { id: "blockTooLarge", block: "template", line: 1, limit: 4, lines: 5 },
+      { id: "blockTooLarge", block: "style", line: 14, limit: 1, lines: 2 },
+    ]);
+    expect(checkLargeFileBlocks(blocks, { blocks: { template: 5, style: 2, script: 2 } })).toEqual([]);
+    expect(checkLargeFileBlocks(blocks, {})).toEqual([]);
+  });
+});
+
+describe("parseVueBlocks", () => {
+  it("parses template with nested templates, script and style attributes", () => {
+    const blocks = parseVueBlocks(vueSource);
+    expect(
+      blocks.map(block => ({
+        name: block.name,
+        attributes: block.attributes,
+        lines: block.lines,
+        startLine: block.startLine,
+        endLine: block.endLine,
+      })),
+    ).toEqual([
+      { name: "template", attributes: "", lines: 5, startLine: 1, endLine: 7 },
+      { name: "script", attributes: 'setup lang="ts"', lines: 2, startLine: 10, endLine: 13 },
+      { name: "style", attributes: 'scoped lang="scss"', lines: 2, startLine: 14, endLine: 17 },
+    ]);
+    expect(blocks[0]!.content).toContain('<template v-if="nested">');
+    expect(blocks[1]!.content).toContain('const marker = "</template>";');
+  });
+
+  it("supports custom blocks, CRLF and self-closing blocks; ignores malformed tails", () => {
+    const blocks = parseVueBlocks(
+      '<i18n lang="json">\r\n{\r\n  "a": 1\r\n}\r\n</i18n>\r\n<docs />\r\n<template>\n<div>unclosed',
+    );
+    expect(blocks.map(block => [block.name, block.lines, block.startLine, block.endLine])).toEqual([
+      ["i18n", 3, 1, 5],
+      ["docs", 0, 6, 6],
+    ]);
+    expect(parseVueBlocks("const value = 1;\n")).toEqual([]);
+  });
+
+  it("ignores same-named tags inside attributes and counts blank lines consistently", () => {
+    const attrBlocks = parseVueBlocks('<template>\n  <div title="<template>">hi</div>\n</template>\n');
+    expect(attrBlocks).toHaveLength(1);
+    expect(attrBlocks[0]).toMatchObject({ name: "template", lines: 1, startLine: 1, endLine: 3 });
+    expect(parseVueBlocks("<template>\n</template>\n")[0]!.lines).toBe(0);
+    expect(parseVueBlocks("<template>\n\n</template>\n")[0]!.lines).toBe(1);
+    expect(parseVueBlocks("<template>\n\n\n</template>\n")[0]!.lines).toBe(2);
   });
 });
 
@@ -109,6 +187,116 @@ describe("large-files rule", () => {
     expect(createConfig({ roots: { src: {} } }, { rootDir }).rules["feod-structure/large-files"]).toBe("off");
     expect(lint(rootDir, "src/a.ts", 999, {})).toEqual([]);
     expect(lint(rootDir, "src/gen/a.ts", 999, { ...registry(), ignore: ["src/gen/**"] })).toEqual([]);
+  });
+
+  it("counts and parses the full .vue file when the linter supplies only a script block", () => {
+    const rootDir = project();
+    fs.mkdirSync(path.join(rootDir, "src"));
+    fs.writeFileSync(path.join(rootDir, "src/a.vue"), vueSource);
+    const config: FeodRootConfig = { extra: { largeFiles: { thresholds: { default: 100, ".vue": 10 } } } };
+    const messages = lintSource(rootDir, "src/a.vue", "const marker = 1;\n", config, ["**/*.vue"]);
+    expect(messages).toEqual([expect.stringContaining("src/a.vue has 17 lines, over the 10 limit")]);
+  });
+
+  it("reports oversized .vue blocks and enforces per-block limits separately", () => {
+    const rootDir = project();
+    fs.mkdirSync(path.join(rootDir, "src"));
+    fs.writeFileSync(path.join(rootDir, "src/a.vue"), vueSource);
+    const config: FeodRootConfig = {
+      extra: {
+        largeFiles: {
+          thresholds: { default: 100, ".vue": 20 },
+          blocks: { template: 4, style: 1, script: 2 },
+        },
+      },
+    };
+    const messages = lintSource(rootDir, "src/a.vue", "const marker = 1;\n", config, ["**/*.vue"]);
+    expect(messages).toEqual([
+      expect.stringContaining("src/a.vue template block at line 1 has 5 lines, over the 4 limit"),
+      expect.stringContaining("src/a.vue style block at line 14 has 2 lines, over the 1 limit"),
+    ]);
+  });
+
+  it("uses a custom counter over the parsed blocks for effective file lines", () => {
+    const rootDir = project();
+    fs.mkdirSync(path.join(rootDir, "src"));
+    fs.writeFileSync(path.join(rootDir, "src/a.vue"), vueSource);
+    const config: FeodRootConfig = {
+      extra: {
+        largeFiles: {
+          thresholds: { default: 100, ".vue": 7 },
+          count: ({ blocks }) =>
+            blocks.filter(block => block.name !== "style").reduce((total, block) => total + block.lines, 0),
+        },
+      },
+    };
+    expect(lintSource(rootDir, "src/a.vue", "const marker = 1;\n", config, ["**/*.vue"])).toEqual([]);
+    const styleWeight = 0.5;
+    const reduced: FeodRootConfig = {
+      extra: {
+        largeFiles: {
+          thresholds: { default: 100, ".vue": 7 },
+          count: ({ blocks }) =>
+            blocks.reduce((total, block) => total + block.lines * (block.name === "style" ? styleWeight : 1), 0),
+        },
+      },
+    };
+    const messages = lintSource(rootDir, "src/a.vue", "const marker = 1;\n", reduced, ["**/*.vue"]);
+    expect(messages).toEqual([expect.stringContaining("src/a.vue has 8 lines, over the 7 limit")]);
+  });
+
+  it("rejects an invalid custom counter result", () => {
+    const rootDir = project();
+    fs.mkdirSync(path.join(rootDir, "src"));
+    fs.writeFileSync(path.join(rootDir, "src/a.vue"), vueSource);
+    const config: FeodRootConfig = {
+      extra: { largeFiles: { thresholds: { default: 100, ".vue": 20 }, count: () => Number.NaN } },
+    };
+    expect(() => lintSource(rootDir, "src/a.vue", "const marker = 1;\n", config, ["**/*.vue"])).toThrow(
+      /extra\.largeFiles\.count for src\/a\.vue returned NaN/,
+    );
+  });
+
+  it("reads the full .vue file from disk even when script text contains HTML strings", () => {
+    const rootDir = project();
+    fs.mkdirSync(path.join(rootDir, "src"));
+    fs.writeFileSync(path.join(rootDir, "src/a.vue"), vueSource);
+    const config: FeodRootConfig = {
+      extra: { largeFiles: { thresholds: { default: 100, ".vue": 10 }, blocks: { template: 4 } } },
+    };
+    const messages = lintSource(rootDir, "src/a.vue", 'const html = "<br /><div>hi</div>";\n', config, ["**/*.vue"]);
+    expect(messages).toEqual([
+      expect.stringContaining("src/a.vue has 17 lines, over the 10 limit"),
+      expect.stringContaining("src/a.vue template block at line 1 has 5 lines, over the 4 limit"),
+    ]);
+  });
+
+  it("restores shorthand-method counters without relying on the in-process registry", () => {
+    const rootDir = project();
+    fs.mkdirSync(path.join(rootDir, "src"));
+    fs.writeFileSync(path.join(rootDir, "src/a.vue"), vueSource);
+    const shorthand = {
+      count({ blocks }: { blocks: { name: string; lines: number }[] }) {
+        return blocks.filter(block => block.name !== "style").reduce((sum, block) => sum + block.lines, 0);
+      },
+    };
+    const token = `feod-large-files-count:${JSON.stringify({ id: "unregistered", source: shorthand.count.toString() })}`;
+    const config = createConfig(
+      { roots: { src: { extra: { largeFiles: { thresholds: { default: 100, ".vue": 6 } } } } } },
+      { rootDir },
+    );
+    const [, ruleOptions] = config.rules["feod-structure/large-files"] as [
+      string,
+      { roots: { src: { largeFiles: { count?: string } } } },
+    ];
+    ruleOptions.roots.src.largeFiles.count = token;
+    const messages = new Linter({ cwd: rootDir })
+      .verify("const marker = 1;\n", [{ ...config, files: ["**/*.vue"] }], {
+        filename: path.join(rootDir, "src/a.vue"),
+      })
+      .filter(message => message.ruleId === "feod-structure/large-files")
+      .map(message => message.message);
+    expect(messages).toEqual([expect.stringContaining("src/a.vue has 7 lines, over the 6 limit")]);
   });
 });
 
@@ -164,6 +352,21 @@ describe("large-files report", () => {
     const [row] = largeFilesRows({ rootDir, policy: { files: { "a.ts": { ceiling: 450, plan: "x" } } } });
     expect(row).toMatchObject({ lines: 401, limit: 400 });
     expect(checkLargeFile("a.ts", row!.lines!, { files: { "a.ts": { ceiling: 450, plan: "x" } } })?.id).toBe("shrank");
+  });
+
+  it("uses the custom counter on block files in the report", () => {
+    const rootDir = project();
+    fs.mkdirSync(path.join(rootDir, "src"));
+    fs.writeFileSync(path.join(rootDir, "src/a.vue"), vueSource);
+    const [row] = largeFilesRows({
+      rootDir,
+      policy: {
+        thresholds: { default: 10, ".vue": 20 },
+        count: ({ blocks }) => blocks.filter(block => block.name !== "style").reduce((n, block) => n + block.lines, 0),
+        files: { "src/a.vue": { ceiling: 30, plan: "split" } },
+      },
+    });
+    expect(row).toMatchObject({ file: "src/a.vue", lines: 7, ceiling: 30, limit: 20 });
   });
 
   it("renders a table with caller-provided wording and escaped cells", () => {

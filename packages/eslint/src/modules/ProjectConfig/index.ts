@@ -10,6 +10,7 @@ import {
 
 import recommended from "./recommended.js";
 import strict from "./strict.js";
+import { serializeLargeFilesPolicy } from "../LargeFiles/index.js";
 
 export { loadFeodConfig, FeodConfigError } from "@o-feod/config";
 export type {
@@ -72,7 +73,7 @@ function optionsForRoot(input: NormalizedRootConfig, srcRoot: string, rootDir: s
     "feod-structure/large-files": {
       ...common,
       enabled: Boolean(input.extra.largeFiles),
-      largeFiles: input.extra.largeFiles,
+      largeFiles: input.extra.largeFiles ? serializeLargeFilesPolicy(input.extra.largeFiles) : undefined,
     },
     "feod-structure/confine": {
       ...common,

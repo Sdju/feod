@@ -96,8 +96,15 @@ export {
 } from "../modules/Architecture/index.js";
 export type { ResolveResult, ResolveOptions } from "../modules/Architecture/index.js";
 
-export type { LargeFileEntry, LargeFilesPolicy } from "../modules/LargeFiles/index.js";
-export { checkLargeFile } from "../modules/LargeFiles/index.js";
+export type {
+  LargeFileBlock,
+  LargeFileCounter,
+  LargeFileEntry,
+  LargeFileMeasure,
+  LargeFilesPolicy,
+} from "../modules/LargeFiles/index.js";
+export { checkLargeFile, checkLargeFileBlocks, parseVueBlocks } from "../modules/LargeFiles/index.js";
+export type { LargeFileBlockFinding } from "../modules/LargeFiles/index.js";
 export { largeFilesRows, renderLargeFilesMarkdown } from "../modules/LargeFiles/index.js";
 export type { LargeFileRow, LargeFilesMarkdownOptions } from "../modules/LargeFiles/index.js";
 export type { ConfineEntry, ConfinePolicy } from "../modules/Confine/index.js";

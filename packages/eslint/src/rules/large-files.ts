@@ -4,7 +4,15 @@ import path from "node:path";
 import type { Rule } from "eslint";
 import { getFilename, reportInventoryOnce } from "../modules/Architecture/index.js";
 
-import { checkLargeFile, largeFilesSchema, lineCount, type LargeFilesPolicy } from "../modules/LargeFiles/index.js";
+import {
+  checkLargeFile,
+  checkLargeFileBlocks,
+  isSecondaryVueScript,
+  largeFilesSchema,
+  measureLargeFile,
+  sourceText,
+  type LargeFilesPolicy,
+} from "../modules/LargeFiles/index.js";
 
 type Options = { largeFiles?: LargeFilesPolicy; rootDir?: string; ignore?: string | string[] };
 
@@ -32,6 +40,8 @@ const rule: Rule.RuleModule = {
         "FEOD: {{file}} shrank to {{lines}} lines. Lower its ceiling in extra.largeFiles.files from {{ceiling}} to {{lines}}.",
       withinLimit:
         "FEOD: {{file}} is now {{lines}} lines, within the {{limit}} limit. Remove it from extra.largeFiles.files.",
+      blockTooLarge:
+        "FEOD: {{file}} {{block}} block at line {{line}} has {{lines}} lines, over the {{limit}} limit. Extract part of the block or raise extra.largeFiles.blocks.{{block}}.",
       stale: "FEOD: '{{file}}' is registered in extra.largeFiles.files but does not exist. Remove the entry.",
     },
   },
@@ -45,12 +55,28 @@ const rule: Rule.RuleModule = {
     const absolute = path.resolve(rootDir, filename);
     if (createIgnoreMatcher(options.ignore, rootDir)(absolute)) return {};
     const file = path.relative(rootDir, absolute).replace(/\\/g, "/");
-    const lines = lineCount(context.sourceCode.text);
+    const { text, fromDisk } = sourceText(absolute, file, context.sourceCode.text);
+    const { lines, blocks } = measureLargeFile(file, text, policy);
+    if (fromDisk && isSecondaryVueScript(context.sourceCode.text, blocks)) return {};
     const finding = checkLargeFile(file, lines, policy);
+    const blockFindings = checkLargeFileBlocks(blocks, policy);
 
     return {
       Program(node) {
         if (finding) context.report({ node, messageId: finding.id, data: { file, lines, ...finding } });
+        for (const blockFinding of blockFindings) {
+          context.report({
+            node,
+            messageId: "blockTooLarge",
+            data: {
+              file,
+              block: blockFinding.block,
+              line: blockFinding.line,
+              lines: blockFinding.lines,
+              limit: blockFinding.limit,
+            },
+          });
+        }
         // Registry entries without a file cannot be seen by linting it; report once per run.
         for (const listed of Object.keys(policy.files ?? {})) {
           if (fs.existsSync(path.resolve(rootDir, listed))) continue;
